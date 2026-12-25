@@ -108,6 +108,12 @@ class PathRuleTests(DefaultPolicyCase):
         for path in fine:
             self.assertIsNone(path_rules.matching_entry(path, self.ENTRIES), path)
 
+    def test_full_paths_match_through_linked_folders(self):
+        (self.ws / "real").mkdir()
+        (self.ws / "link").symlink_to(self.ws / "real")
+        for path in ("link/accounts", "real/accounts"):
+            self.assertIsNotNone(path_rules.matching_entry(str(self.ws / path), [str(self.ws / "link/accounts")]))
+
     def test_an_exception_covers_the_file_but_not_its_folder(self):
         self.assertEqual(path_rules.matching_entry(".ssh/.env.example", self.ENTRIES), ".ssh")
 

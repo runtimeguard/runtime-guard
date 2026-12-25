@@ -39,7 +39,8 @@ def matching_entry(path: str, entries: list[str]) -> str | None:
             continue
         if os.path.isabs(raw) or raw.startswith("~"):
             try:
-                if "/" + "/".join(parts) == _full(raw):
+                # Compare real locations: on macOS, /etc is a link to /private/etc.
+                if path.startswith(("/", "~")) and _full(path) == _full(raw):
                     return entry
             except (OSError, RuntimeError):
                 pass
