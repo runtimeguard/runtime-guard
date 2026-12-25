@@ -2,6 +2,15 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-25 (policy revamp)
+- `src/shell_reader.py`: shared shell reader (moved from `command_targets.py`). Finds the commands behind wrappers, `-c` strings, substitutions, `xargs`, `find -exec`, `ssh` and containers.
+- `src/command_rules.py`: matches rules against those commands. Code for other interpreters is searched as text. Also builds the Script Sentinel patterns.
+- `src/path_rules.py`: path and extension matching, shared by the server and `airg_hook.py`.
+- `src/default_rules.py`: the default rules, their guidance text, and `update_policy`. `policy.json` must match it, which a test checks.
+- `tests/command_cases.py`: 345 commands with the answer the default policy should give.
+- Agent overrides cannot add new `!` exceptions.
+- Known limits: names built at run time (`a=.e; cat ${a}nv`), programs outside the known upload and wrapper lists, and scripts not written through AIRG are not recognised. The sandbox (`specs/001-sandbox-executor`) is the answer to these.
+
 ## 2026-12-25 (runaway command backups)
 - Added `src/command_targets.py`, a small shell reader that follows `cd`, quotes, wildcards and redirections to find what a command changes. It only decides what to back up, never what may run.
 - Replaced `MODIFYING_COMMAND_RE` with it. `extract_paths` remains for approval previews and logging.

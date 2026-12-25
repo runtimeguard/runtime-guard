@@ -2,10 +2,11 @@ import json
 import os
 import pathlib
 import platform
-import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
+
+import path_rules
 
 
 REDIRECTS = {
@@ -250,14 +251,11 @@ def _extract_path_candidates(tool_input: dict[str, Any]) -> list[str]:
 
 def _blocked_by_policy(path_candidate: str) -> str | None:
     blocked_paths, blocked_exts = _load_blocked_policy_rules()
-    lower = path_candidate.lower()
-    for blocked_path in blocked_paths:
-        if blocked_path and blocked_path in lower:
-            return f"blocked path pattern '{blocked_path}'"
-    for ext in blocked_exts:
-        if ext and re.search(rf"{re.escape(ext)}\\b", lower):
-            return f"blocked extension '{ext}'"
-    return None
+    entry = path_rules.matching_entry(path_candidate, blocked_paths)
+    if entry:
+        return f"blocked path pattern '{entry}'"
+    extension = path_rules.matching_extension(path_candidate, blocked_exts)
+    return f"blocked extension '{extension}'" if extension else None
 
 
 def _advanced_tool_violation(tool_name: str, tool_input: dict[str, Any]) -> str | None:

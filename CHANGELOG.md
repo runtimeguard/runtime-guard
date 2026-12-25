@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+**Existing policies do not change on upgrade.** Run `airg policy-update` to see what would change, then `airg policy-update --apply` to save it. Your own rules are kept.
+
+### Added
+- Blocked commands now tell the agent why, and what to do instead. Add your own text under `guidance.rules`, or set `guidance.explain_blocks` to `false` for the previous wording.
+- `airg policy-update` brings an existing policy up to the current defaults. Saving needs a terminal, so an agent cannot do it.
+- New rules: `@pipe-to-shell` (running code straight from the internet) and `@upload` (sending files or command output to another computer).
+- Path entries accept wildcards (`.env.*`) and exceptions (`!.env.example`).
+
+### Changed
+- New default policy. These now ask first instead of being blocked: `rm -r`, `git reset --hard`, `git clean -f`, `chmod -R`, `chown -R`, `find -delete` and similar bulk deletes.
+- These were allowed and now ask first: force pushes, deleting remote branches, `curl | bash`, uploads, and changes to `.git/hooks`.
+- `.env.production` and other `.env.*` files are now blocked. Example files such as `.env.example` are allowed.
+- `format` is no longer blocked. It stopped harmless commands such as `npm run format`.
+- Rules now match what a command runs, not words anywhere in its text. `git commit -m "remove sudo"` is allowed, and `rm --recursive` is recognised. Rules you wrote yourself still match anywhere, as before.
+
+### Fixed
+- The Claude Code hook never enforced blocked file endings such as `.pem` and `.key`.
+- Files inside `.config/gcloud` were not protected, only the folder name itself.
+- File tools ignored `requires_confirmation.paths`. They now refuse to change those files.
+- The example agent override in the default policy made it impossible to add an ask-first rule.
+
 ## [2.3.2] - 2026-12-25
 
 **Security release. Please upgrade.** In earlier versions, a local process, including an agent's own command, could approve its own blocked actions with a simple forged request. That route is closed.

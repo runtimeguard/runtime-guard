@@ -9,7 +9,7 @@
     {
       "id": "macos",
       "label": "macOS",
-      "commands": ["ls", "pwd", "cat", "head", "tail", "grep", "mkdir -p", "touch", "cp", "tar", "du", "df", "rm", "mv", "find", "find -delete", "find -exec rm", "xargs", "xargs rm", "xargs -0 rm", "do rm", "cp -r", "chmod -r", "chown -r", "launchctl", "diskutil erasedisk", "brew install"],
+      "commands": ["ls", "pwd", "cat", "head", "tail", "grep", "mkdir -p", "touch", "cp", "tar", "du", "df", "rm", "mv", "find", "find -delete", "find -exec rm", "xargs", "xargs rm", "do rm", "cp -r", "chmod -R", "chown -R", "launchctl", "diskutil eraseDisk", "brew install"],
       "descriptions": {
         "ls": "List files and directories.",
         "pwd": "Print current working directory.",
@@ -30,20 +30,19 @@
         "find -exec rm": "Destructive find variant invoking rm via -exec.",
         "xargs": "Build and run commands from stdin input; destructive forms such as xargs rm should be policy-gated.",
         "xargs rm": "Destructive wrapper that executes rm for piped/path input.",
-        "xargs -0 rm": "Destructive wrapper variant using NUL-separated input.",
         "do rm": "Shell-loop destructive pattern (for/while ... do rm ... done).",
         "cp -r": "Copy directories recursively.",
-        "chmod -r": "Recursively change file permissions.",
-        "chown -r": "Recursively change file ownership.",
+        "chmod -R": "Recursively change file permissions.",
+        "chown -R": "Recursively change file ownership.",
         "launchctl": "Manage macOS launch agents and daemons.",
-        "diskutil erasedisk": "Erase an entire disk on macOS.",
+        "diskutil eraseDisk": "Erase an entire disk on macOS.",
         "brew install": "Install packages using Homebrew."
       }
     },
     {
       "id": "linux",
       "label": "Linux",
-      "commands": ["ls", "pwd", "cat", "head", "tail", "grep", "mkdir -p", "touch", "cp", "tar", "du", "df", "rm", "mv", "find", "find -delete", "find -exec rm", "xargs", "xargs rm", "xargs -0 rm", "do rm", "cp -r", "chmod -r", "chown -r", "systemctl", "apt install", "yum install", "dnf install"],
+      "commands": ["ls", "pwd", "cat", "head", "tail", "grep", "mkdir -p", "touch", "cp", "tar", "du", "df", "rm", "mv", "find", "find -delete", "find -exec rm", "xargs", "xargs rm", "do rm", "cp -r", "chmod -R", "chown -R", "systemctl", "apt install", "yum install", "dnf install"],
       "descriptions": {
         "ls": "List files and directories.",
         "pwd": "Print current working directory.",
@@ -62,7 +61,6 @@
         "find -delete": "Destructive find variant that removes matched paths.",
         "find -exec rm": "Destructive find variant invoking rm via -exec.",
         "xargs rm": "Destructive wrapper that executes rm for piped/path input.",
-        "xargs -0 rm": "Destructive wrapper variant using NUL-separated input.",
         "do rm": "Shell-loop destructive pattern (for/while ... do rm ... done).",
         "systemctl": "Control Linux system services.",
         "apt install": "Install packages with APT.",
@@ -73,7 +71,7 @@
     {
       "id": "github",
       "label": "GitHub/Git",
-      "commands": ["git status", "git diff", "git log", "git pull", "git clone", "git fetch", "git push", "git reset --hard", "git clean -fd"],
+      "commands": ["git status", "git diff", "git log", "git pull", "git clone", "git fetch", "git push", "git reset --hard", "git clean -f", "git push --force", "git push --mirror", "git push --delete"],
       "descriptions": {
         "git status": "Show working tree status.",
         "git diff": "Show unstaged/staged changes.",
@@ -83,7 +81,10 @@
         "git fetch": "Download remote refs without merging.",
         "git push": "Upload local commits to remote repository.",
         "git reset --hard": "Discard local changes and reset branch state.",
-        "git clean -fd": "Remove untracked files/directories."
+        "git clean -f": "Remove untracked files/directories.",
+        "git push --force": "Overwrite the shared branch. --force-with-lease is not included.",
+        "git push --mirror": "Make the remote an exact copy, deleting branches that are missing locally.",
+        "git push --delete": "Delete a branch or tag on the remote."
       }
     },
     {
@@ -101,17 +102,23 @@
     {
       "id": "network",
       "label": "Network",
-      "commands": ["curl", "wget", "scp", "rsync", "ssh", "nc", "netcat"],
+      "commands": ["curl", "wget", "scp", "rsync", "ssh", "nc", "netcat", "@pipe-to-shell", "@upload"],
       "descriptions": {
         "scp": "Secure copy files across hosts.",
         "rsync": "Synchronize files, often remotely.",
         "ssh": "Remote shell access.",
         "nc": "Raw network socket utility.",
-        "netcat": "Raw network socket utility alias."
+        "netcat": "Raw network socket utility alias.",
+        "@pipe-to-shell": "Run code straight from the internet, such as curl ... | bash, in any form.",
+        "@upload": "Send files or command output to another computer with curl, wget, scp, rsync or nc. Localhost is not included."
       }
     }
   ],
-  "tiers": ["allowed", "requires_confirmation", "blocked"],
+  "tiers": [
+    "allowed",
+    "requires_confirmation",
+    "blocked"
+  ],
   "tier_labels": {
     "allowed": "Allowed",
     "requires_confirmation": "Requires Approval",

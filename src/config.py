@@ -138,6 +138,19 @@ def _validate_and_normalize_policy(policy: dict) -> dict:
     _ensure_list(allowed, "paths_whitelist")
     allowed.setdefault("max_directory_depth", 100)
 
+    guidance = _ensure_dict("guidance")
+    guidance.setdefault("explain_blocks", True)
+    guidance.setdefault("rules", {})
+    if not isinstance(guidance["explain_blocks"], bool):
+        raise ValueError("guidance.explain_blocks must be boolean")
+    if not isinstance(guidance["rules"], dict):
+        raise ValueError("guidance.rules must be an object")
+    for rule, text in guidance["rules"].items():
+        if not isinstance(text, dict) or not all(
+            k in {"reason", "alternative"} and isinstance(v, str) for k, v in text.items()
+        ):
+            raise ValueError(f"guidance.rules['{rule}'] must hold text for reason and alternative")
+
     network = _ensure_dict("network")
     network.setdefault("enforcement_mode", "off")
     _ensure_list(network, "commands")
@@ -277,7 +290,8 @@ def _validate_and_normalize_policy(policy: dict) -> dict:
             if key in blocked_overlay:
                 base_set = _as_str_set(blocked_base.get(key, []))
                 overlay_set = _as_str_set(blocked_overlay.get(key, []))
-                if not base_set.issubset(overlay_set):
+                new_exceptions = {v for v in overlay_set - base_set if v.startswith("!")}
+                if not base_set.issubset(overlay_set) or new_exceptions:
                     raise ValueError(
                         f"policy.agent_overrides['{agent_key}'].policy.blocked.{key} cannot be less restrictive than baseline"
                     )

@@ -11,9 +11,10 @@ AI agents with filesystem and shell access can delete files, leak credentials, o
 ## See it in action
 
 ```
-agent -> execute_command("rm -rf /tmp/build")
-✗ BLOCKED  destructive command pattern: rm -rf
-  matched_rule: destructive_command | decision: blocked
+agent -> execute_command("cat .env.production")
+✗ BLOCKED  sensitive path: .env.*
+  Why: This is where passwords, keys and tokens are kept.
+  Instead: Read an example file such as .env.example, or ask the operator.
 
 agent -> execute_command("git push --force")
 ⏸ APPROVAL REQUIRED  awaiting operator
@@ -69,7 +70,7 @@ See [docs/INSTALL.md](docs/INSTALL.md) for the full install reference.
 ## What it does
 
 **Prevention**
-- Blocks destructive commands (`rm -rf`, privilege escalation, sensitive file access) before they run
+- Blocks privilege escalation, disk tools and access to credentials, and asks you first about risky commands such as `rm -rf`
 - Auto-backs up any file before destructive or overwrite operations
 
 **Control**

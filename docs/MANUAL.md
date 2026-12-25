@@ -41,6 +41,20 @@ Substitution coverage:
 2. Commands discovered in those inner contexts are evaluated by the same network and command-tier gates as top-level commands.
 3. This remains best-effort static analysis of shell text, not a full shell interpreter.
 
+How rules match:
+1. A rule matches the command that runs, not words in its text. `rm -r` matches `rm -rf x`, `rm --recursive x` and `env A=1 rm -r x`, but not `echo "rm -r"`.
+2. Rules that are not part of the AIRG defaults also match their words anywhere in the command.
+3. `@pipe-to-shell` matches running a download directly. `@upload` matches sending files or output to another computer. Localhost is not included.
+
+Guidance:
+1. A blocked or ask-first reply gives a reason and an alternative.
+2. Add your own text in `policy.json`: `"guidance": {"rules": {"npm publish": {"reason": "...", "alternative": "..."}}}`.
+3. Set `guidance.explain_blocks` to `false` to turn this off.
+
+Updating an existing policy:
+1. `airg policy-update` lists what would change. Nothing is saved.
+2. `airg policy-update --apply` saves it. Your own rules are kept, and Revert in the GUI undoes it.
+
 Retry behavior:
 1. Blocked non-confirmation decisions use server-side retry tracking.
 2. Confirmation-tier decisions do not consume that retry bucket.
@@ -70,6 +84,8 @@ Boundary:
 2. `allowed.paths_whitelist` can extend permitted roots.
 3. `allowed.max_directory_depth` applies to directory listing depth controls.
 4. The default blocked path set includes AIRG runtime state plus common credential stores such as `.ssh`, `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
+5. An entry can be a name (`.ssh`), a wildcard (`.env.*`), part of a path (`.docker/config.json`), a full path, or an exception (`!.env.example`).
+6. File tools cannot change files listed in `requires_confirmation.paths`.
 
 ## 6. Approvals
 1. `requires_confirmation` commands return tokenized block responses.

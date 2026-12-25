@@ -7,85 +7,12 @@ Targets hidden in scripts or variables cannot be seen here.
 import glob
 import os
 import pathlib
-import re
 
 from policy_engine import shell_command_contexts
+from shell_reader import Word as _Word, strip_wrappers, tokenize
 
-_OPERATOR_RE = re.compile(r"&>>|&>|>>|>\||>&|<<<|<<-?|<&|<>|<|>|&&|\|\||;;|[;|&()\n]")
 _WRITE_OPERATORS = {">", ">|", "&>", ">&"}
-_WRAPPERS = {
-    "command", "builtin", "exec", "nohup", "time", "nice", "sudo", "env", "xargs",
-    "if", "then", "elif", "else", "while", "until", "do", "!", "{",
-}
-_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _MAX_GLOB_MATCHES = 1000
-
-
-class _Word(str):
-    """A shell word. `pattern` keeps quoted wildcards escaped. `dynamic` means the shell would expand it."""
-
-    pattern: str
-    dynamic: bool
-
-
-def _tokenize(command: str) -> list[tuple[str, _Word | str]]:
-    tokens: list[tuple[str, _Word | str]] = []
-    text: list[str] = []
-    pattern: list[str] = []
-    started = dynamic = False
-    quote = ""
-    i = 0
-
-    def finish() -> None:
-        nonlocal started, dynamic
-        if started:
-            word = _Word("".join(text))
-            word.pattern, word.dynamic = "".join(pattern), dynamic
-            tokens.append(("word", word))
-        text.clear()
-        pattern.clear()
-        started = dynamic = False
-
-    def add(ch: str, literal: bool) -> None:
-        nonlocal started
-        started = True
-        text.append(ch)
-        pattern.append(glob.escape(ch) if literal else ch)
-
-    while i < len(command):
-        ch = command[i]
-        if quote:
-            if ch == quote:
-                quote = ""
-            elif quote == '"' and ch == "\\" and command[i + 1 : i + 2] in {'"', "\\", "$", "`"}:
-                i += 1
-                add(command[i], True)
-            else:
-                dynamic = dynamic or (quote == '"' and ch in "$`")
-                add(ch, True)
-        elif ch in "'\"":
-            quote, started = ch, True
-        elif ch == "\\" and i + 1 < len(command):
-            i += 1
-            add(command[i], True)
-        elif match := _OPERATOR_RE.match(command, i):
-            # In `2>file` the digit names a stream, it is not a word.
-            if match[0][0] in "<>" and text and "".join(text).isdigit():
-                text.clear()
-                pattern.clear()
-                started = False
-            finish()
-            tokens.append(("operator", match[0]))
-            i = match.end()
-            continue
-        elif ch.isspace():
-            finish()
-        else:
-            dynamic = dynamic or ch in "$`"
-            add(ch, False)
-        i += 1
-    finish()
-    return tokens
 
 
 def _paths(word: _Word, cwd: pathlib.Path | None, home: pathlib.Path) -> list[pathlib.Path]:
@@ -175,21 +102,6 @@ def _command_targets(words: list[_Word], expand) -> list[pathlib.Path]:
     return []
 
 
-def _strip_wrappers(words: list[_Word]) -> list[_Word]:
-    index = 0
-    while index < len(words):
-        word = words[index]
-        if word in _WRAPPERS:
-            index += 1
-            while word not in {"!", "{"} and index < len(words) and words[index].startswith("-"):
-                index += 1
-        elif _ASSIGNMENT_RE.match(word):
-            index += 1
-        else:
-            break
-    return words[index:]
-
-
 def modification_targets(command: str, workspace: str) -> list[str]:
     """Existing files and folders the command would delete, move or overwrite."""
     root = pathlib.Path(workspace).resolve()
@@ -206,7 +118,7 @@ def modification_targets(command: str, workspace: str) -> list[str]:
 
         def finish(operator: str) -> None:
             nonlocal cwd
-            simple = _strip_wrappers(words)
+            simple = strip_wrappers(words)
             for path in _command_targets(simple, expand):
                 found[str(path)] = None
             if simple and simple[0] in {"cd", "pushd"}:
@@ -221,7 +133,7 @@ def modification_targets(command: str, workspace: str) -> list[str]:
                 # Otherwise `cd` fails and the shell carries on where it was.
             words.clear()
 
-        for kind, value in [*_tokenize(context), ("operator", ";")]:
+        for kind, value in [*tokenize(context), ("operator", ";")]:
             if kind == "word":
                 if redirect:
                     is_stream = redirect == ">&" and (value.isdigit() or value == "-")

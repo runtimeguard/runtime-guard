@@ -11,6 +11,7 @@ else:
 from audit import append_log_entry, build_log_entry
 from backup import backup_paths
 from config import AGENT_ID, POLICY, WORKSPACE_ROOT, refresh_policy_if_changed
+from guidance import blocked_text
 from models import PolicyResult
 from policy_engine import check_path_policy, relative_depth
 from runtime_context import activate_runtime_context, reset_runtime_context
@@ -32,7 +33,7 @@ def read_file(path: str, ctx: Context | None = None) -> str:
 
         append_log_entry(build_log_entry("read_file", result, path=path))
         if not result.allowed:
-            return f"[POLICY BLOCK] {result.reason}"
+            return blocked_text(result)
 
         try:
             with open(path, "r", errors="replace") as f:
@@ -61,7 +62,7 @@ def write_file(path: str, content: str, ctx: Context | None = None) -> str:
         log_entry = build_log_entry("write_file", result, path=path)
         append_log_entry(log_entry)
         if not result.allowed:
-            return f"[POLICY BLOCK] {result.reason}"
+            return blocked_text(result)
 
         backup_location = None
         backup_enabled = bool(POLICY.get("audit", {}).get("backup_enabled", True))
@@ -132,7 +133,7 @@ def edit_file(
         log_entry = build_log_entry("edit_file", result, path=path)
         append_log_entry(log_entry)
         if not result.allowed:
-            return f"[POLICY BLOCK] {result.reason}"
+            return blocked_text(result)
 
         target = pathlib.Path(path)
         if not target.exists():
@@ -261,7 +262,7 @@ def delete_file(path: str, ctx: Context | None = None) -> str:
         log_entry = build_log_entry("delete_file", result, path=path)
         if not result.allowed:
             append_log_entry(log_entry)
-            return f"[POLICY BLOCK] {result.reason}"
+            return blocked_text(result)
 
         backup_enabled = bool(POLICY.get("audit", {}).get("backup_enabled", True))
         backup_location = backup_paths([path]) if backup_enabled else ""
@@ -318,7 +319,7 @@ def list_directory(path: str, ctx: Context | None = None) -> str:
 
         append_log_entry(build_log_entry("list_directory", result, path=path))
         if not result.allowed:
-            return f"[POLICY BLOCK] {result.reason}"
+            return blocked_text(result)
 
         lines = [f"Contents of {path}:"]
         try:

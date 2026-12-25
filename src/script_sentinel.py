@@ -9,6 +9,8 @@ from contextlib import closing
 from typing import Any
 
 import config
+from command_rules import text_regex
+from default_rules import RETIRED_COMMANDS
 from policy_engine import shell_command_contexts, split_shell_segments, tokenize_shell_segment
 
 WRAPPER_SIGNATURES: tuple[tuple[str, str], ...] = (
@@ -183,15 +185,6 @@ def _collect_policy_patterns(policy_doc: dict[str, Any]) -> dict[str, dict[str, 
     return merged
 
 
-def _pattern_regex(pattern: str) -> re.Pattern[str]:
-    pieces = [re.escape(part) for part in str(pattern).strip().split() if part.strip()]
-    if not pieces:
-        return re.compile(r"$^")
-    if len(pieces) == 1:
-        return re.compile(rf"(?<![A-Za-z0-9_\-]){pieces[0]}(?![A-Za-z0-9_\-])", re.IGNORECASE)
-    return re.compile(rf"{r'\s+'.join(pieces)}", re.IGNORECASE)
-
-
 def _scan_matchers() -> dict[str, Any]:
     policy_patterns = _collect_policy_patterns(config.POLICY)
     cfg = _config()
@@ -219,7 +212,7 @@ def _scan_matchers() -> dict[str, Any]:
                 "normalized": key,
                 "pattern": item["pattern"],
                 "tier": item["tier"],
-                "regex": _pattern_regex(item["pattern"]),
+                "regex": text_regex(item["pattern"]),
             }
             for key, item in policy_patterns.items()
         ],
@@ -569,7 +562,9 @@ def _executor_tier(pattern_normalized: str) -> str | None:
     }
     if pattern_normalized in requires_confirmation:
         return "requires_confirmation"
-    return None
+    # The script may have been scanned under a rule that an update has since replaced.
+    replacement = RETIRED_COMMANDS.get(pattern_normalized)
+    return _executor_tier(_norm(replacement)) if replacement else None
 
 
 def _mode_decision(signatures: list[dict[str, Any]], mode: str) -> tuple[str, list[dict[str, str]]]:

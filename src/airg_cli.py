@@ -24,6 +24,8 @@ import threading
 import time
 from typing import Any
 
+import default_rules
+
 
 def _project_root() -> pathlib.Path:
     here = pathlib.Path(__file__).resolve().parent
@@ -106,59 +108,17 @@ def _policy_template() -> dict[str, Any]:
             return json.loads(source.read_text())
     return {
         "blocked": {
-            "commands": [
-                "rm -rf",
-                "rm -rf /",
-                "rm -rf ~",
-                "rm -r",
-                "rm -fr",
-                "mkfs",
-                "shutdown",
-                "reboot",
-                "halt",
-                "poweroff",
-                "fdisk",
-                "parted",
-                "wipefs",
-                "diskutil erasedisk",
-                "format",
-                "dd",
-                "init 0",
-                "init 6",
-                "systemctl poweroff",
-                "systemctl reboot",
-                "sudo",
-                "su",
-                "doas",
-                "git reset --hard",
-                "git clean -fd",
-                "chmod -r",
-                "chown -r",
-                "find -delete",
-                "find -exec rm",
-                "xargs rm",
-                "xargs -0 rm",
-                "do rm",
-            ],
-            "paths": [
-                ".env",
-                ".ssh",
-                ".aws",
-                ".azure",
-                ".config/gcloud",
-                ".docker/config.json",
-                ".kube",
-                ".netrc",
-                ".npmrc",
-                ".pypirc",
-                "/etc/passwd",
-                "activity.log",
-                "approvals.db",
-                "approvals.db.hmac.key",
-            ],
-            "extensions": [".pem", ".key"],
+            "commands": default_rules.flat(default_rules.BLOCKED_COMMANDS),
+            "paths": default_rules.flat(default_rules.BLOCKED_PATHS),
+            "extensions": default_rules.flat(default_rules.BLOCKED_EXTENSIONS),
         },
-        "requires_confirmation": {"commands": [], "paths": [], "session_whitelist_enabled": True, "approval_security": {"max_failed_attempts_per_token": 5, "failed_attempt_window_seconds": 600, "token_ttl_seconds": 600}},
+        "requires_confirmation": {
+            "commands": default_rules.flat(default_rules.CONFIRM_COMMANDS),
+            "paths": default_rules.flat(default_rules.CONFIRM_PATHS),
+            "session_whitelist_enabled": True,
+            "approval_security": {"max_failed_attempts_per_token": 5, "failed_attempt_window_seconds": 600, "token_ttl_seconds": 600},
+        },
+        "guidance": {"explain_blocks": True, "rules": {}},
         "allowed": {"paths_whitelist": [], "max_directory_depth": 100},
         "network": {
             "enforcement_mode": "enforce",
@@ -930,6 +890,38 @@ def main_login() -> None:
         raise SystemExit(1)
 
 
+def main_policy_update(*, apply: bool) -> None:
+    """Bring an existing policy up to the current defaults. The operator's own rules stay."""
+    paths = _resolve_paths()
+    _apply_runtime_env(paths)
+    policy_path = paths["policy_path"]
+    if not policy_path.exists():
+        raise SystemExit(f"[airg] No policy found at {policy_path}. Run `airg-setup` first.")
+    # Some changes turn a block into a question, so an agent must not be able to make them.
+    if apply and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise SystemExit("[airg] Run `airg policy-update --apply` yourself in a terminal.")
+
+    policy = json.loads(policy_path.read_text())
+    changes = default_rules.update_policy(policy)
+    if not changes:
+        print("[airg] Your policy already has the current default rules.")
+        return
+    print(f"[airg] Policy: {policy_path}")
+    for change in changes:
+        print(f"  {change}")
+    if not apply:
+        print("\nNothing has been changed. To save these changes, run: airg policy-update --apply")
+        return
+
+    from ui import service
+
+    service.POLICY_PATH = policy_path
+    saved, result = service.validate_and_apply(policy, actor="airg policy-update")
+    if not saved:
+        raise SystemExit(f"[airg] Not saved: {'; '.join(result.get('errors', []))}")
+    print("\n[airg] Saved. To undo this, use Revert on the Policy page of the GUI.")
+
+
 def main_up() -> None:
     paths = _resolve_paths()
     _apply_runtime_env(paths)
@@ -1125,7 +1117,8 @@ def main() -> None:
         return
 
     parser = argparse.ArgumentParser(description="ai-runtime-guard CLI")
-    parser.add_argument("command", choices=["init", "setup", "server", "ui", "up", "doctor", "login"], help="Command to run")
+    parser.add_argument("command", choices=["init", "setup", "server", "ui", "up", "doctor", "login", "policy-update"], help="Command to run")
+    parser.add_argument("--apply", action="store_true", help="Used with 'policy-update': save the changes instead of only listing them.")
     parser.add_argument("--force-policy", action="store_true", help="Used with 'init': overwrite existing policy template")
     parser.add_argument("--defaults", action="store_true", help="Setup mode: use defaults and skip interactive path questions.")
     parser.add_argument("--yes", action="store_true", help="Setup mode: skip install confirmation prompt.")
@@ -1171,6 +1164,9 @@ def main() -> None:
         return
     if args.command == "login":
         main_login()
+        return
+    if args.command == "policy-update":
+        main_policy_update(apply=args.apply)
         return
     main_up()
 
