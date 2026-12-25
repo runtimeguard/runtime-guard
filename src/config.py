@@ -186,11 +186,14 @@ def _validate_and_normalize_policy(policy: dict) -> dict:
     audit.setdefault("backup_enabled", True)
     audit.setdefault("backup_on_content_change_only", True)
     audit.setdefault("max_versions_per_file", 5)
+    audit.setdefault("backup_max_mb", 200)
     audit.setdefault("backup_root", str(_default_backup_root()))
     audit.setdefault("backup_retention_days", 30)
     audit.setdefault("log_level", "verbose")
     if int(audit["max_versions_per_file"]) < 1:
         raise ValueError("audit.max_versions_per_file must be >= 1")
+    if int(audit["backup_max_mb"]) < 1:
+        raise ValueError("audit.backup_max_mb must be >= 1")
     _ensure_list(audit, "redact_patterns")
 
     reports = _ensure_dict("reports")

@@ -188,7 +188,7 @@ def restore_backup(
                     restored += 1
                 elif item_type == "directory":
                     source_path.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(str(backup_item), str(source_path), dirs_exist_ok=True)
+                    shutil.copytree(str(backup_item), str(source_path), symlinks=True, dirs_exist_ok=True)
                     restored += 1
             except OSError:
                 continue

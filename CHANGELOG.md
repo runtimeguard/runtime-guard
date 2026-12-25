@@ -18,6 +18,10 @@ All notable changes to this project are documented in this file.
 - **Action required after upgrading:** restart the GUI service, run `airg login`, and open the link it prints. Until then the GUI is view-only.
 
 ### Fixed
+- Shell command backups now copy only what the command would delete, move or overwrite. Previously `2>&1`, or the word `rm` in quotes, made AIRG copy every file and folder the command mentioned, including the folder after `cd`.
+- Files deleted after `cd folder && rm file`, or with a wildcard such as `rm *.log`, are now backed up. Previously they were missed.
+- Sockets and broken links in a folder no longer stop a command from running. Folder backups keep links as links instead of copying what they point to.
+- One command can back up at most `audit.backup_max_mb` (default 200). Larger targets are logged as `backup_skipped`.
 - Shell workspace containment now tracks `cd` across chained shell segments, so relative targets after an out-of-workspace directory change are evaluated against the changed working directory.
 
 ### Tests

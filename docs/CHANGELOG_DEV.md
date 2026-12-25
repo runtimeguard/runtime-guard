@@ -2,6 +2,12 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-25 (runaway command backups)
+- Added `src/command_targets.py`, a small shell reader that follows `cd`, quotes, wildcards and redirections to find what a command changes. It only decides what to back up, never what may run.
+- Replaced `MODIFYING_COMMAND_RE` with it. `extract_paths` remains for approval previews and logging.
+- Added `audit.backup_max_mb` and the `backup_skipped` event.
+- Known limits: changes made inside scripts, through variables or by `xargs` input are not backed up. A folder over the limit is not backed up, but the command still runs.
+
 ## 2026-12-25 (v2.3.2.dev0 secret leak + GUI self-approval)
 - `src/executor.py`: replaced the `AIRG_*` environment prefix passthrough with an exact allowlist (`AIRG_AGENT_ID`, `AIRG_WORKSPACE`).
 - `src/ui/backend_flask.py`: removed the same-origin shortcut for mutating requests; added `GET /auth/status`.

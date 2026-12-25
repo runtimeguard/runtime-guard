@@ -80,6 +80,8 @@ Boundary:
 ## 7. Backup and Restore
 1. Backups are created automatically before destructive or overwrite operations when enabled.
 2. Backup retention and version count are policy controlled.
+   - For shell commands, AIRG backs up only the files and folders that `rm`, `mv`, `find -delete` or `>` would change. It cannot see changes made inside scripts.
+   - One command can back up at most `audit.backup_max_mb` (default 200). Anything larger is left out, the command still runs, and a `backup_skipped` log entry gives the reason.
 3. Restore supports dry-run token workflow and optional apply confirmation TTL.
 4. Backup storage can be protected from direct agent tools by policy.
 

@@ -52,6 +52,7 @@ py-modules = [
   "approvals",
   "audit",
   "backup",
+  "command_targets",
   "executor",
   "models",
   "policy_engine",

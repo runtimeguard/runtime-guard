@@ -182,6 +182,7 @@ def _policy_template() -> dict[str, Any]:
             "backup_enabled": True,
             "backup_on_content_change_only": True,
             "max_versions_per_file": 5,
+            "backup_max_mb": 200,
             "backup_retention_days": 30,
             "log_level": "verbose",
             "redact_patterns": [
