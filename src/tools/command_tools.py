@@ -8,7 +8,8 @@ else:
 
 from approvals import issue_or_reuse_approval_token
 from audit import append_log_entry, build_log_entry
-from backup import MODIFYING_COMMAND_RE, backup_paths, extract_paths
+from backup import backup_command_targets, extract_paths
+from command_targets import modification_targets
 from config import AGENT_ID, MAX_RETRIES, POLICY, SERVER_BUILD, WORKSPACE_ROOT, refresh_policy_if_changed
 from executor import run_shell_command
 from models import PolicyResult
@@ -274,12 +275,11 @@ def _blocked_response(result: PolicyResult, *, final_block: bool, server_retry_c
 
 
 def _maybe_backup_modifying_command(command: str, log_entry: dict[str, Any]) -> None:
-    if not MODIFYING_COMMAND_RE.search(command):
+    if not POLICY.get("audit", {}).get("backup_enabled", True):
         return
-    affected = extract_paths(command)
-    if not (affected and POLICY.get("audit", {}).get("backup_enabled", True)):
-        return
-    backup_location = backup_paths(affected)
+    backup_location, skipped = backup_command_targets(modification_targets(command, WORKSPACE_ROOT))
+    if skipped:
+        append_log_entry({**log_entry, "source": "mcp-server", "event": "backup_skipped", "backup_skipped": skipped})
     if backup_location:
         append_log_entry(
             {

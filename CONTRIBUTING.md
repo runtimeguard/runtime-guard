@@ -17,7 +17,7 @@ Do not push directly to protected release branches.
 3. If working on GUI, install frontend dependencies in `ui_v3`
 
 Typical checks before PR:
-1. `python3 -m unittest discover -s tests -p 'test_*.py'`
+1. With Python 3.12 or newer: `PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_*.py'`
 2. `cd ui_v3 && npm run build`
 
 ## Code Standards

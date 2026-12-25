@@ -7,6 +7,30 @@ on:
     tags: ["v*"]
 
 jobs:
+  test-python-versions:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: |
+          PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py'
+
   test-build:
     runs-on: ubuntu-latest
     steps:
@@ -32,6 +56,10 @@ jobs:
       - name: Run unit tests
         run: |
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Check documentation links and versions
+        run: |
+          python scripts/check_docs.py
 
       - name: Build UI (production)
         run: |

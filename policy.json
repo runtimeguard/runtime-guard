@@ -34,7 +34,22 @@
       "xargs -0 rm",
       "do rm"
     ],
-    "paths":    [".env", ".ssh", "/etc/passwd", "activity.log", "approvals.db", "approvals.db.hmac.key"],
+    "paths": [
+      ".env",
+      ".ssh",
+      ".aws",
+      ".azure",
+      ".config/gcloud",
+      ".docker/config.json",
+      ".kube",
+      ".netrc",
+      ".npmrc",
+      ".pypirc",
+      "/etc/passwd",
+      "activity.log",
+      "approvals.db",
+      "approvals.db.hmac.key"
+    ],
     "extensions": [".pem", ".key"]
   },
 
@@ -102,6 +117,7 @@
     "backup_enabled": true,
     "backup_on_content_change_only": true,
     "max_versions_per_file": 5,
+    "backup_max_mb": 200,
     "backup_retention_days": 30,
     "log_level": "verbose",
     "redact_patterns": [

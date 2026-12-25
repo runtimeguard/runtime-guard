@@ -26,6 +26,8 @@ agent -> write_file("README.md", ...)
 
 ## Quick start
 
+Requires Python 3.12 or newer (`python3 --version`).
+
 ```
 pipx install ai-runtime-guard
 pipx ensurepath          # if airg* commands are not found
@@ -34,7 +36,7 @@ airg-setup
 airg-doctor
 ```
 
-After setup, open `http://127.0.0.1:5001` and add your first agent from `Settings -> Agents`.
+After setup, open the sign-in link it prints (run `airg login` to see it again) and add your first agent from `Settings -> Agents`.
 
 <details>
 <summary>Alternative install methods (venv, source, CI)</summary>
@@ -129,6 +131,8 @@ The runtime identity key used for activity and report attribution, per-agent pol
 ## Web GUI
 
 AIRG includes a local web control plane at `http://127.0.0.1:5001` for policy editing, approvals, agent profile management, reports, and telemetry control.
+
+Run `airg login` in a terminal and open the link it prints to sign in. Without signing in the GUI is view-only. Keep the link private: it grants permission to approve commands and change policy.
 
 Service commands:
 

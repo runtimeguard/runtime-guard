@@ -4,8 +4,9 @@ import runtimeGuardLogo128 from './assets/logo_v4_128px.png'
 import SegControl from './components/SegControl'
 import IconBtn, { PencilIcon, RemoveIcon } from './components/IconBtn'
 import CollapsibleSection from './components/CollapsibleSection'
+import SignInBanner from './components/SignInBanner'
+import { API_BASE, apiFetch } from './apiClient'
 
-const API_BASE = 'http://127.0.0.1:5001'
 const FEEDBACK_URL = 'https://github.com/runtimeguard/runtime-guard/issues/new/choose'
 const RAIL_ITEMS = [
   { id: 'approvals', label: 'Approvals' },
@@ -806,7 +807,7 @@ export default function App() {
   }, [])
 
   async function fetchPolicy() {
-    const res = await fetch(`${API_BASE}/policy`)
+    const res = await apiFetch(`${API_BASE}/policy`)
     if (!res.ok) throw new Error(`Policy load failed (${res.status})`)
     const payload = await res.json()
     const payloadContexts = payload.contexts || {}
@@ -838,7 +839,7 @@ export default function App() {
   }
 
   async function fetchApprovals() {
-    const res = await fetch(`${API_BASE}/approvals/pending`)
+    const res = await apiFetch(`${API_BASE}/approvals/pending`)
     if (!res.ok) return
     const payload = await res.json()
     const nextPending = Array.isArray(payload.pending) ? payload.pending : []
@@ -864,7 +865,7 @@ export default function App() {
 
   async function fetchApprovalsHistory() {
     try {
-      const res = await fetch(`${API_BASE}/approvals/history?limit=200`)
+      const res = await apiFetch(`${API_BASE}/approvals/history?limit=200`)
       if (!res.ok) {
         setApprovalHistoryError(`History load failed (${res.status})`)
         return
@@ -884,7 +885,7 @@ export default function App() {
 
   async function showTelemetryPayloadPreview() {
     try {
-      const res = await fetch(`${API_BASE}/telemetry/payload-preview`)
+      const res = await apiFetch(`${API_BASE}/telemetry/payload-preview`)
       const payload = await res.json()
       if (!res.ok || !payload?.ok) {
         throw new Error(payload?.error || `Preview failed (${res.status})`)
@@ -905,7 +906,7 @@ export default function App() {
 
   async function fetchTelemetryServiceStatus() {
     try {
-      const res = await fetch(`${API_BASE}/telemetry/service-status`)
+      const res = await apiFetch(`${API_BASE}/telemetry/service-status`)
       const payload = await res.json()
       if (!res.ok || !payload?.ok) return
       setTelemetryServiceState({
@@ -934,7 +935,7 @@ export default function App() {
   async function restartTelemetryServices() {
     setTelemetryServiceLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/telemetry/service-restart`, { method: 'POST' })
+      const res = await apiFetch(`${API_BASE}/telemetry/service-restart`, { method: 'POST' })
       const payload = await res.json()
       if (!res.ok || !payload?.ok) throw new Error(payload?.error || `Restart failed (${res.status})`)
       setTelemetryServiceState((prev) => ({
@@ -1077,7 +1078,7 @@ export default function App() {
     setSettingsLoading(true)
     setSettingsError('')
     try {
-      const res = await fetch(`${API_BASE}/settings/agents`)
+      const res = await apiFetch(`${API_BASE}/settings/agents`)
       if (!res.ok) throw new Error(`Settings load failed (${res.status})`)
       const payload = await res.json()
       setAgentProfiles(payload.profiles || [])
@@ -1093,7 +1094,7 @@ export default function App() {
   }
 
   async function upsertSettingsProfile(profile, { createWorkspace = false } = {}) {
-    const res = await fetch(`${API_BASE}/settings/agents/upsert`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/upsert`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile, create_workspace: createWorkspace }),
@@ -1110,7 +1111,7 @@ export default function App() {
   }
 
   async function generateAgentConfig(profileId, saveToFile = false) {
-    const res = await fetch(`${API_BASE}/settings/agents/generate`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId, save_to_file: saveToFile }),
@@ -1126,7 +1127,7 @@ export default function App() {
 
   async function openSavedConfigFile(profileId) {
     const params = new URLSearchParams({ profile_id: profileId })
-    const res = await fetch(`${API_BASE}/settings/agents/open-file?${params.toString()}`)
+    const res = await apiFetch(`${API_BASE}/settings/agents/open-file?${params.toString()}`)
     const payload = await res.json()
     if (!res.ok || !payload.ok) {
       throw new Error((payload.errors || ['Open file failed']).join('; '))
@@ -1135,7 +1136,7 @@ export default function App() {
   }
 
   async function deleteSettingsProfile(profileId, removeMode = 'agent_only', { removeCodexTrust = false } = {}) {
-    const res = await fetch(`${API_BASE}/settings/agents/delete`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/delete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId, remove_mode: removeMode, remove_codex_trust: Boolean(removeCodexTrust) }),
@@ -1150,7 +1151,7 @@ export default function App() {
   }
 
   async function applyMcpConfig(profileId, { dryRun = false, removePrevious = null, manageCodexTrust = null } = {}) {
-    const res = await fetch(`${API_BASE}/settings/agents/mcp-apply`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/mcp-apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1182,7 +1183,7 @@ export default function App() {
   }
 
   async function reconfigureRuntimeProfile(profileId) {
-    const res = await fetch(`${API_BASE}/settings/agents/reconfigure-runtime`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/reconfigure-runtime`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId }),
@@ -1199,7 +1200,7 @@ export default function App() {
     setAgentPostureError('')
     const url = `${API_BASE}/settings/agents/posture`
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } })
+      const res = await apiFetch(url, { headers: { Accept: 'application/json' } })
       const raw = await res.text()
       let payload = {}
       try {
@@ -1232,7 +1233,7 @@ export default function App() {
     setScriptSentinelLoading(true)
     setScriptSentinelError('')
     try {
-      const res = await fetch(`${API_BASE}/settings/agents/script-sentinel?limit=200&offset=0&hours=24`)
+      const res = await apiFetch(`${API_BASE}/settings/agents/script-sentinel?limit=200&offset=0&hours=24`)
       const payload = await res.json().catch(() => ({}))
       if (!res.ok || !payload?.ok) {
         throw new Error((payload?.errors || ['Script Sentinel load failed']).join('; '))
@@ -1264,7 +1265,7 @@ export default function App() {
       const body = allowanceType === 'once'
         ? { content_hash: contentHash, reason: String(reason).trim(), ttl_seconds: 600 }
         : { content_hash: contentHash, reason: String(reason).trim() }
-      const res = await fetch(endpoint, {
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -1287,7 +1288,7 @@ export default function App() {
   }
 
   async function applyAgentConfigHardening(profileId, { autoAddMcp = false, options = null } = {}) {
-    const res = await fetch(`${API_BASE}/settings/agents/config-apply`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/config-apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId, auto_add_mcp: autoAddMcp, options }),
@@ -1309,7 +1310,7 @@ export default function App() {
   }
 
   async function undoAgentConfigHardening(profileId) {
-    const res = await fetch(`${API_BASE}/settings/agents/config-undo`, {
+    const res = await apiFetch(`${API_BASE}/settings/agents/config-undo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId }),
@@ -1548,10 +1549,10 @@ export default function App() {
     try {
       const q = buildReportQuery({ limit: reportsLimit, offset: reportsOffset, sync: sync ? '1' : '' })
       const [statusRes, overviewRes, eventsRes, confirmationsRes] = await Promise.all([
-        fetch(`${API_BASE}/reports/status?${q}`),
-        fetch(`${API_BASE}/reports/overview?${q}`),
-        fetch(`${API_BASE}/reports/events?${q}`),
-        fetch(`${API_BASE}/reports/confirmations?${q}`)
+        apiFetch(`${API_BASE}/reports/status?${q}`),
+        apiFetch(`${API_BASE}/reports/overview?${q}`),
+        apiFetch(`${API_BASE}/reports/events?${q}`),
+        apiFetch(`${API_BASE}/reports/confirmations?${q}`)
       ])
       if (!statusRes.ok || !overviewRes.ok || !eventsRes.ok || !confirmationsRes.ok) {
         throw new Error('Reports backend request failed')
@@ -1660,7 +1661,7 @@ export default function App() {
 
   async function onValidate() {
     if (!draftPolicy) return
-    const res = await fetch(`${API_BASE}/policy/validate`, {
+    const res = await apiFetch(`${API_BASE}/policy/validate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policy: draftPolicy })
     })
     const payload = await res.json().catch(() => ({}))
@@ -1690,7 +1691,7 @@ export default function App() {
 
   async function onApply() {
     if (!draftPolicy) return
-    const res = await fetch(`${API_BASE}/policy/apply`, {
+    const res = await apiFetch(`${API_BASE}/policy/apply`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Actor': 'control-plane-v3' }, body: JSON.stringify({ policy: draftPolicy })
     })
     const payload = await res.json().catch(() => ({}))
@@ -1717,7 +1718,7 @@ export default function App() {
       return
     }
     if (!window.confirm('Revert policy to the previous applied version?')) return
-    const res = await fetch(`${API_BASE}/policy/revert-last`, {
+    const res = await apiFetch(`${API_BASE}/policy/revert-last`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Actor': 'control-plane-v3' }
     })
@@ -1740,7 +1741,7 @@ export default function App() {
       setMessage('Reset canceled')
       return
     }
-    const res = await fetch(`${API_BASE}/policy/reset-defaults`, {
+    const res = await apiFetch(`${API_BASE}/policy/reset-defaults`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Actor': 'control-plane-v3' }
     })
@@ -2055,7 +2056,7 @@ export default function App() {
   }
 
   async function approve(token, command) {
-    const res = await fetch(`${API_BASE}/approvals/approve`, {
+    const res = await apiFetch(`${API_BASE}/approvals/approve`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, command })
     })
     if (!res.ok) {
@@ -2076,7 +2077,7 @@ export default function App() {
   }
 
   async function deny(token) {
-    const res = await fetch(`${API_BASE}/approvals/deny`, {
+    const res = await apiFetch(`${API_BASE}/approvals/deny`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token })
     })
     if (!res.ok) {
@@ -8138,6 +8139,7 @@ export default function App() {
 
   return (
     <div className='airg-app-shell relative min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] overflow-hidden'>
+      <SignInBanner />
       <div className="relative z-10 mx-auto max-w-[1720px] border border-[var(--border-default)] overflow-hidden bg-[var(--bg-app)] shadow-sm h-screen grid grid-cols-[var(--sidebar-width)_1fr]">
         <aside className="airg-sidebar h-full min-h-0 border-r border-white/10 bg-[var(--bg-sidebar)] flex flex-col">
           <div className="h-[52px] px-4 border-b border-white/10 flex items-center sidebar-brand">

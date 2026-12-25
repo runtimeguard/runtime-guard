@@ -2,6 +2,36 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-25 (runaway command backups)
+- Added `src/command_targets.py`, a small shell reader that follows `cd`, quotes, wildcards and redirections to find what a command changes. It only decides what to back up, never what may run.
+- Replaced `MODIFYING_COMMAND_RE` with it. `extract_paths` remains for approval previews and logging.
+- Added `audit.backup_max_mb` and the `backup_skipped` event.
+- Known limits: changes made inside scripts, through variables or by `xargs` input are not backed up. A folder over the limit is not backed up, but the command still runs.
+
+## 2026-12-25 (v2.3.2.dev0 secret leak + GUI self-approval)
+- `src/executor.py`: replaced the `AIRG_*` environment prefix passthrough with an exact allowlist (`AIRG_AGENT_ID`, `AIRG_WORKSPACE`).
+- `src/ui/backend_flask.py`: removed the same-origin shortcut for mutating requests; added `GET /auth/status`.
+- Added `src/ui_auth.py` and `airg login`, which prints a `#token=` sign-in link to terminals only. The GUI stores the token in browser local storage and sends it as `X-AIRG-UI-TOKEN`.
+- Known limit: until the sandbox ships, a script running as the same OS user can still read the token and signing key files directly.
+- Added `specs/001-sandbox-executor/spec.md`.
+- Raised `requires-python` to `>=3.12`: `agent_configs.py` and `script_sentinel.py` use 3.12 f-string syntax, and many modules use `datetime.UTC` and `tomllib` (3.11+). CI now runs unit tests on 3.12, 3.13 and 3.14, and `airg_cli.py` exits early on older versions.
+
+## 2026-05-20 (v2.3.2.dev0 containment + roadmap P2 follow-up)
+- Hardened shell workspace containment in `src/policy_engine.py` to carry current working directory state across chained shell segments. Relative path tokens after `cd <outside-workspace>` are now resolved against that changed directory instead of AIRG workspace root.
+- Added regression coverage for `cd <outside> && .venv/bin/python tmp_compute_td.py && rm tmp_compute_td.py` style command chains.
+- Expanded default blocked-path coverage in `policy.json` and the setup fallback template for common cloud/developer credential stores:
+  - `.aws`
+  - `.azure`
+  - `.config/gcloud`
+  - `.docker/config.json`
+  - `.kube`
+  - `.netrc`
+  - `.npmrc`
+  - `.pypirc`.
+- Added `scripts/check_docs.py` and wired it into CI to catch local Markdown link drift and package-version reference drift.
+- Reconciled `TODO_INTERNAL.md`, `STATUS.md`, and public changelog notes with the new post-v2.3.1 work.
+- Bumped package/dev version and hook version to `2.3.2.dev0`.
+
 ## 2026-05-06 (v2.3.1.dev4 Codex project-only tool approvals + docs reconciliation)
 - Refined Codex MCP config generation so AIRG tool approval entries (`[mcp_servers.ai-runtime-guard.tools.*]`) are written only to project-scoped `<workspace>/.codex/config.toml`, never to user `~/.codex/config.toml`.
 - Kept Codex cleanup logic broad enough to remove older AIRG-managed tool approval entries from prior writes during reapply/remove flows.

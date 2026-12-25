@@ -3,7 +3,7 @@
 This guide covers the standard AIRG install: runtime + Web GUI service.
 
 ## Requirements
-1. Python `>=3.10` (recommended `3.12+`).
+1. Python `>=3.12` (tested on 3.12, 3.13 and 3.14). Check with `python3 --version`; if it is older, install a newer one and use it by name, for example `python3.12 -m venv ...` or `pipx install --python python3.12 ai-runtime-guard`.
 2. Git (only for source-clone install).
 3. Node.js 18+ only if you are actively rebuilding frontend assets in development.
 4. Recommended install isolation: `venv` or `pipx`.
@@ -67,7 +67,7 @@ airg-setup
 airg-doctor
 ```
 
-Then open `http://127.0.0.1:5001` and add agents from `Settings -> Agents`.
+Then open the sign-in link it prints (run `airg login` to see it again) and add agents from `Settings -> Agents`.
 Guided setup asks for workspace and creates it if missing.
 
 ## Source Install

@@ -1,6 +1,6 @@
 # AI Runtime Guard Manual
 
-This manual documents current runtime behavior for v2.3.1.
+This manual documents current runtime behavior for v2.3.2.
 
 ## 1. Runtime Surface
 AIRG MCP tools:
@@ -69,6 +69,7 @@ Boundary:
 1. Path checks apply to all file tools and enforce workspace boundary plus blocked paths/extensions.
 2. `allowed.paths_whitelist` can extend permitted roots.
 3. `allowed.max_directory_depth` applies to directory listing depth controls.
+4. The default blocked path set includes AIRG runtime state plus common credential stores such as `.ssh`, `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
 
 ## 6. Approvals
 1. `requires_confirmation` commands return tokenized block responses.
@@ -79,6 +80,8 @@ Boundary:
 ## 7. Backup and Restore
 1. Backups are created automatically before destructive or overwrite operations when enabled.
 2. Backup retention and version count are policy controlled.
+   - For shell commands, AIRG backs up only the files and folders that `rm`, `mv`, `find -delete` or `>` would change. It cannot see changes made inside scripts.
+   - One command can back up at most `audit.backup_max_mb` (default 200). Anything larger is left out, the command still runs, and a `backup_skipped` log entry gives the reason.
 3. Restore supports dry-run token workflow and optional apply confirmation TTL.
 4. Backup storage can be protected from direct agent tools by policy.
 

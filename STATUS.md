@@ -1,15 +1,15 @@
 # STATUS
 
-Last updated: 2026-05-06 (v2.3.1)
+Last updated: 2026-12-25 (v2.3.2)
 
 ## Branches
 1. Active integration branch: `dev`
 2. Stable release branch: `main`
 
 ## Release state
-1. Current integration version on `dev`: `v2.3.1`
-2. Latest stable release on `main`: `v2.3.1`
-3. Package version in source: `2.3.1`
+1. Current integration version on `dev`: `v2.3.2`
+2. Latest stable release on `main`: `v2.3.2`
+3. Package version in source: `2.3.2`
 4. Stable release notes: `CHANGELOG.md`
 5. Development history: `docs/CHANGELOG_DEV.md`
 
@@ -24,6 +24,10 @@ Last updated: 2026-05-06 (v2.3.1)
 8. Telemetry UI includes payload preview, service status modal, warning banner for stale/failed workers, and restart action.
 9. Reports -> Log table now enforces fixed-width truncation for long event/rule/command/path values and provides `Show more` expansion to keep layouts stable across resolutions.
 10. Codex integration now supports scope-aware MCP/hardening artifacts, project-only Codex tool approvals, and optional workspace-trust bootstrap for project `.codex/` layers.
+11. Shell workspace containment now carries `cd` state across chained shell segments for relative path evaluation.
+12. Default blocked paths now cover common cloud/developer credential stores in addition to AIRG runtime artifacts.
+13. The web GUI needs a sign-in token for every change. `airg login` prints the sign-in link.
+14. Shell command backups copy only what a command deletes, moves or overwrites, up to `audit.backup_max_mb`.
 
 ## v2.1 highlights
 1. Security hardening for command substitution parsing in `execute_command` now covers nested `$(...)`, backticks, and process substitution contexts for network/tier enforcement.
@@ -49,3 +53,4 @@ Last updated: 2026-05-06 (v2.3.1)
 1. Agent hardening quality and posture signal accuracy across supported clients.
 2. Continued documentation/runtime parity as v2.x features evolve.
 3. Future research: authenticated HTTP/SSE transport for stronger per-instance identity.
+4. Remaining P2 hardening: approval HMAC persistence failure behavior, telemetry endpoint pinning/allowlisting, and audit-log tamper evidence.

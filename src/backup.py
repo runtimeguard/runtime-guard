@@ -6,12 +6,13 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import uuid
 
 from config import BACKUP_DIR, POLICY, WORKSPACE_ROOT
 from policy_engine import is_within_workspace
 
-MODIFYING_COMMAND_RE = re.compile(r"\b(rm|mv)\b|(?<![>])>(?!>)")
+MAX_FOLDER_ENTRIES = 20_000
 PATH_TOKEN_RE = re.compile(
     r"(?<!\S)"
     r"("
@@ -257,7 +258,67 @@ def enforce_max_versions_per_file() -> None:
             continue
 
 
-def backup_paths(paths: list[str]) -> str:
+def _folder_problem(folder: pathlib.Path, budget: int) -> tuple[int, str]:
+    """Return (size, reason it cannot be backed up). Stops counting once over budget."""
+    total = entries = 0
+    store = pathlib.Path(BACKUP_DIR).resolve()
+    for current, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if pathlib.Path(current, d) != store]
+        entries += len(dirs) + len(files)
+        for name in files:
+            try:
+                total += os.lstat(os.path.join(current, name)).st_size
+            except OSError:
+                continue
+        if total > budget:
+            return total, "larger than audit.backup_max_mb"
+        if entries > MAX_FOLDER_ENTRIES:
+            return total, f"more than {MAX_FOLDER_ENTRIES} files"
+    return total, ""
+
+
+def _ignore_uncopyable(folder: str, names: list[str]) -> set[str]:
+    """Leave out sockets, pipes and the backup store itself."""
+    store = pathlib.Path(BACKUP_DIR).resolve()
+    ignored = set()
+    for name in names:
+        path = pathlib.Path(folder, name)
+        try:
+            mode = os.lstat(path).st_mode
+        except OSError:
+            ignored.add(name)
+            continue
+        if path == store or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
+            ignored.add(name)
+    return ignored
+
+
+def backup_command_targets(paths: list[str]) -> tuple[str, list[dict]]:
+    """Back up a shell command's targets. Returns the location and anything left out."""
+    budget = int(POLICY.get("audit", {}).get("backup_max_mb", 200)) * 1024 * 1024
+    chosen: list[str] = []
+    skipped: list[dict] = []
+    for path in paths:
+        target = pathlib.Path(path).resolve()
+        if not is_within_workspace(str(target)):
+            continue
+        if target.is_dir():
+            size, problem = _folder_problem(target, budget)
+        else:
+            try:
+                size = target.stat().st_size
+            except OSError:
+                continue
+            problem = "larger than audit.backup_max_mb" if size > budget else ""
+        if problem:
+            skipped.append({"path": str(target), "reason": problem})
+            continue
+        budget -= size
+        chosen.append(path)
+    return (backup_paths(chosen, skipped) if chosen else ""), skipped
+
+
+def backup_paths(paths: list[str], skipped: list[dict] | None = None) -> str:
     cleanup_old_backups()
     timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H-%M-%S.%f")
     suffix = uuid.uuid4().hex[:8]
@@ -305,7 +366,15 @@ def backup_paths(paths: list[str]) -> str:
             )
             manifest[-1]["manifest_sig"] = restore_manifest_signature(manifest[-1])
         elif resolved.is_dir():
-            shutil.copytree(str(resolved), str(dest))
+            try:
+                shutil.copytree(str(resolved), str(dest), symlinks=True, ignore=_ignore_uncopyable)
+            except OSError as exc:
+                if skipped is None:
+                    raise
+                # Keep what was copied, and say that it is incomplete.
+                skipped.append({"path": str(resolved), "reason": f"some files could not be copied: {str(exc)[:200]}"})
+                if not dest.is_dir():
+                    continue
             manifest.append({"source": str(resolved), "backup": str(dest), "type": "directory"})
             manifest[-1]["manifest_sig"] = restore_manifest_signature(manifest[-1])
 
