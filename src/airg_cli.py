@@ -910,7 +910,8 @@ def main_policy_update(*, apply: bool) -> None:
     for change in changes:
         print(f"  {change}")
     if not apply:
-        print("\nNothing has been changed. To save these changes, run: airg policy-update --apply")
+        # The full path works even when the virtual environment is not active.
+        print(f"\nNothing has been changed. To save these changes, run:\n  {shlex.quote(sys.argv[0])} policy-update --apply")
         return
 
     from ui import service
