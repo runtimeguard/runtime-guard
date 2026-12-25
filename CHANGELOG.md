@@ -2,20 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [2.3.2] - 2026-12-25
 
-### Added
-- Default blocked path coverage now includes common cloud and developer credential stores: `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
-- CI now runs a local documentation check for Markdown link drift and release-version references.
+**Security release. Please upgrade.** In earlier versions, a local process, including an agent's own command, could approve its own blocked actions with a simple forged request. That route is closed.
+
+**Known limit:** a script running as the same user can still read AIRG's sign-in token and signing key files directly. AIRG blocks commands that name those files, but it cannot see inside a script. A command sandbox that closes this gap is in development.
+
+**After upgrading:** restart the GUI service, run `airg login`, and open the link it prints. Until then the GUI is view-only. Python 3.12 or newer is required.
 
 ### Security
 - Commands run by an agent no longer receive AIRG's approval signing secret or the locations of its state files. Only `AIRG_AGENT_ID` and `AIRG_WORKSPACE` are passed through.
 - The web GUI API now requires its sign-in token for every change. Previously a matching `Origin` or `Referer` header was enough, which any local process could forge to approve its own command or change policy.
 - The GUI sign-in token file is now a protected runtime path.
-
-### Changed
-- The minimum Python version is now 3.12, tested on 3.12, 3.13 and 3.14. Earlier releases claimed 3.10 support but could not start on 3.10 or 3.11. `pip` now refuses those versions, and running from source on them gives a clear error.
-- **Action required after upgrading:** restart the GUI service, run `airg login`, and open the link it prints. Until then the GUI is view-only.
 
 ### Fixed
 - Shell command backups now copy only what the command would delete, move or overwrite. Previously `2>&1`, or the word `rm` in quotes, made AIRG copy every file and folder the command mentioned, including the folder after `cd`.
@@ -23,6 +21,13 @@ All notable changes to this project are documented in this file.
 - Sockets and broken links in a folder no longer stop a command from running. Folder backups keep links as links instead of copying what they point to.
 - One command can back up at most `audit.backup_max_mb` (default 200). Larger targets are logged as `backup_skipped`.
 - Shell workspace containment now tracks `cd` across chained shell segments, so relative targets after an out-of-workspace directory change are evaluated against the changed working directory.
+
+### Changed
+- The minimum Python version is now 3.12, tested on 3.12, 3.13 and 3.14. Earlier releases claimed 3.10 support but could not start on 3.10 or 3.11. `pip` now refuses those versions, and running from source on them gives a clear error.
+
+### Added
+- Default blocked path coverage now includes common cloud and developer credential stores: `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
+- CI now runs a local documentation check for Markdown link drift and release-version references.
 
 ### Tests
 - Added regression coverage for chained `cd ... && ... && rm relative-file` containment analysis.
