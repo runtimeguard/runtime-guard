@@ -143,8 +143,10 @@ class AttackerTestSuite(unittest.TestCase):
             "exempt_commands": [],
             "log_paths": True,
         }
-        outside = self.workspace.parent / "dual-litho"
-        outside.mkdir(parents=True, exist_ok=True)
+        outside_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_tmp.cleanup)
+        # AIRG reports real paths, and the macOS temp folder is a link.
+        outside = pathlib.Path(outside_tmp.name).resolve()
 
         command = f"cd {outside} && .venv/bin/python tmp_compute_td.py && rm tmp_compute_td.py"
         blocked = execute_command(command)

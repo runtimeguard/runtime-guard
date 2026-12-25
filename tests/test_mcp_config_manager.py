@@ -145,7 +145,8 @@ class MCPConfigManagerTests(unittest.TestCase):
         self.assertIn('approval_mode = "approve"', text)
         self.assertTrue(home_target.exists())
         trust_text = home_target.read_text()
-        self.assertIn(f'[projects."{self.workspace}"]', trust_text)
+        # AIRG writes the real path, and the macOS temp folder is a link.
+        self.assertIn(f'[projects."{self.workspace.resolve()}"]', trust_text)
         self.assertIn('trust_level = "trusted"', trust_text)
         self.assertTrue(bool(applied.get("profile", {}).get("last_applied", {}).get("codex_project_trust", {}).get("managed")))
 
