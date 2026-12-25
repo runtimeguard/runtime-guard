@@ -8,6 +8,15 @@ All notable changes to this project are documented in this file.
 - Default blocked path coverage now includes common cloud and developer credential stores: `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
 - CI now runs a local documentation check for Markdown link drift and release-version references.
 
+### Security
+- Commands run by an agent no longer receive AIRG's approval signing secret or the locations of its state files. Only `AIRG_AGENT_ID` and `AIRG_WORKSPACE` are passed through.
+- The web GUI API now requires its sign-in token for every change. Previously a matching `Origin` or `Referer` header was enough, which any local process could forge to approve its own command or change policy.
+- The GUI sign-in token file is now a protected runtime path.
+
+### Changed
+- The minimum Python version is now 3.12, tested on 3.12, 3.13 and 3.14. Earlier releases claimed 3.10 support but could not start on 3.10 or 3.11. `pip` now refuses those versions, and running from source on them gives a clear error.
+- **Action required after upgrading:** restart the GUI service, run `airg login`, and open the link it prints. Until then the GUI is view-only.
+
 ### Fixed
 - Shell workspace containment now tracks `cd` across chained shell segments, so relative targets after an out-of-workspace directory change are evaluated against the changed working directory.
 

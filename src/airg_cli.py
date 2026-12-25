@@ -1,3 +1,11 @@
+import sys
+
+# Keep this file parseable by older Pythons so a source checkout fails with a clear message.
+if sys.version_info < (3, 12):
+    raise SystemExit(
+        "[airg] Python 3.12 or newer is required (this is %d.%d)." % (sys.version_info[0], sys.version_info[1])
+    )
+
 import argparse
 import datetime
 import json
@@ -12,7 +20,6 @@ import shutil
 import socket
 import stat
 import subprocess
-import sys
 import threading
 import time
 from typing import Any
@@ -795,7 +802,7 @@ def _run_setup(
     print("[airg] Running doctor checks...")
     main_doctor()
     print("[airg] Setup complete.")
-    print("[airg] Web UI: http://127.0.0.1:5001")
+    _print_sign_in_link(path_overrides["policy_path"])
     print("[airg] Next: open Settings -> Agents and add/configure your agent profiles manually.")
 
 
@@ -888,6 +895,7 @@ def main_ui(with_runtime_env: bool | None = None) -> None:
         _ensure_policy_file(paths, force=False)
     _warn_if_paths_inside_unsafe_roots(paths)
     os.environ.setdefault("AIRG_UI_DIST_PATH", str(_resolve_ui_dist_path()))
+    _print_sign_in_link(paths["policy_path"])
     runpy.run_module("ui.backend_flask", run_name="__main__")
 
 
@@ -897,6 +905,28 @@ def _port_open(host: str, port: int, timeout: float = 0.3) -> bool:
             return True
     except OSError:
         return False
+
+
+def _print_sign_in_link(policy_path: pathlib.Path) -> bool:
+    """Print the GUI sign-in link, but only to a terminal so it stays out of logs."""
+    import ui_auth
+
+    host = os.environ.get("AIRG_FLASK_HOST", "127.0.0.1")
+    port = int(os.environ.get("AIRG_FLASK_PORT", "5001"))
+    if not sys.stdout.isatty():
+        print(f"[airg] Web UI: http://{host}:{port} (run `airg login` in a terminal to sign in)")
+        return False
+    token = ui_auth.load_or_create_ui_api_token(policy_path)
+    print("[airg] Web UI sign-in link (keep it private, it lets anyone on this machine approve commands):")
+    print(f"[airg] {ui_auth.sign_in_url(host, port, token)}")
+    return True
+
+
+def main_login() -> None:
+    paths = _resolve_paths()
+    _apply_runtime_env(paths)
+    if not _print_sign_in_link(paths["policy_path"]):
+        raise SystemExit(1)
 
 
 def main_up() -> None:
@@ -1094,7 +1124,7 @@ def main() -> None:
         return
 
     parser = argparse.ArgumentParser(description="ai-runtime-guard CLI")
-    parser.add_argument("command", choices=["init", "setup", "server", "ui", "up", "doctor"], help="Command to run")
+    parser.add_argument("command", choices=["init", "setup", "server", "ui", "up", "doctor", "login"], help="Command to run")
     parser.add_argument("--force-policy", action="store_true", help="Used with 'init': overwrite existing policy template")
     parser.add_argument("--defaults", action="store_true", help="Setup mode: use defaults and skip interactive path questions.")
     parser.add_argument("--yes", action="store_true", help="Setup mode: skip install confirmation prompt.")
@@ -1137,6 +1167,9 @@ def main() -> None:
         return
     if args.command == "doctor":
         main_doctor()
+        return
+    if args.command == "login":
+        main_login()
         return
     main_up()
 

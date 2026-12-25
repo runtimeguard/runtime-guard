@@ -20,6 +20,7 @@ from config import (
 )
 from models import PolicyResult
 from runtime_context import current_agent_session_id
+from ui_auth import ui_api_token_path
 
 SERVER_RETRY_COUNTS: dict[str, int] = {}
 
@@ -483,6 +484,7 @@ def _runtime_protected_paths() -> set[pathlib.Path]:
         approval_key,
         reports_db,
         policy_path,
+        ui_api_token_path(policy_path),
     }
 
 

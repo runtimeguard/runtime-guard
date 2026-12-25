@@ -13,6 +13,12 @@ class ExecutorEnvTests(unittest.TestCase):
             "TERM": "xterm-256color",
             "USER": "tester",
             "AIRG_AGENT_ID": "agent-a",
+            "AIRG_WORKSPACE": "/tmp/ws",
+            "AIRG_APPROVAL_HMAC_SECRET": "signing-secret",
+            "AIRG_APPROVAL_HMAC_KEY_PATH": "/state/key",
+            "AIRG_APPROVAL_DB_PATH": "/state/approvals.db",
+            "AIRG_POLICY_PATH": "/state/policy.json",
+            "AIRG_FUTURE_SETTING": "value",
             "OPENAI_API_KEY": "secret",
             "LD_PRELOAD": "/tmp/evil.so",
             "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib",
@@ -25,6 +31,11 @@ class ExecutorEnvTests(unittest.TestCase):
             safe = executor.safe_subprocess_env()
 
         self.assertEqual(safe.get("AIRG_AGENT_ID"), "agent-a")
+        self.assertEqual(
+            {key for key in safe if key.startswith("AIRG_")},
+            {"AIRG_AGENT_ID", "AIRG_WORKSPACE"},
+        )
+        self.assertNotIn("signing-secret", safe.values())
         self.assertIn("PATH", safe)
         self.assertIn("LANG", safe)
         self.assertNotIn("OPENAI_API_KEY", safe)

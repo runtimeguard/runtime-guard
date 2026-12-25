@@ -2,6 +2,14 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-25 (v2.3.2.dev0 secret leak + GUI self-approval)
+- `src/executor.py`: replaced the `AIRG_*` environment prefix passthrough with an exact allowlist (`AIRG_AGENT_ID`, `AIRG_WORKSPACE`).
+- `src/ui/backend_flask.py`: removed the same-origin shortcut for mutating requests; added `GET /auth/status`.
+- Added `src/ui_auth.py` and `airg login`, which prints a `#token=` sign-in link to terminals only. The GUI stores the token in browser local storage and sends it as `X-AIRG-UI-TOKEN`.
+- Known limit: until the sandbox ships, a script running as the same OS user can still read the token and signing key files directly.
+- Added `specs/001-sandbox-executor/spec.md`.
+- Raised `requires-python` to `>=3.12`: `agent_configs.py` and `script_sentinel.py` use 3.12 f-string syntax, and many modules use `datetime.UTC` and `tomllib` (3.11+). CI now runs unit tests on 3.12, 3.13 and 3.14, and `airg_cli.py` exits early on older versions.
+
 ## 2026-05-20 (v2.3.2.dev0 containment + roadmap P2 follow-up)
 - Hardened shell workspace containment in `src/policy_engine.py` to carry current working directory state across chained shell segments. Relative path tokens after `cd <outside-workspace>` are now resolved against that changed directory instead of AIRG workspace root.
 - Added regression coverage for `cd <outside> && .venv/bin/python tmp_compute_td.py && rm tmp_compute_td.py` style command chains.

@@ -16,30 +16,15 @@ def safe_subprocess_env() -> dict:
         "LOGNAME",
         "SHELL",
         "TMPDIR",
-    }
-    allowed_prefixes = ("AIRG_",)
-    blocked_exact = {
-        "PYTHONPATH",
-        "IFS",
-        "LD_PRELOAD",
-        "LD_LIBRARY_PATH",
-        "DYLD_INSERT_LIBRARIES",
-        "DYLD_LIBRARY_PATH",
-        "BASH_ENV",
-        "ENV",
-        "PROMPT_COMMAND",
-        "GIT_SSH_COMMAND",
+        # Identity only. Other AIRG_* values hold the approval signing secret or
+        # point at AIRG state, and must never reach an agent command.
+        "AIRG_AGENT_ID",
+        "AIRG_WORKSPACE",
     }
     safe: dict[str, str] = {}
     for key, value in source.items():
-        if key in blocked_exact:
-            continue
-        if key in allowed_exact or any(key.startswith(prefix) for prefix in allowed_prefixes):
+        if key in allowed_exact:
             safe[key] = value
-            continue
-        lower = key.lower()
-        if any(marker in lower for marker in ("api_key", "token", "secret", "password")):
-            continue
 
     safe["HOME"] = WORKSPACE_ROOT
     if "PATH" not in safe:
