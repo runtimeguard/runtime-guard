@@ -1,41 +1,34 @@
 {
   "blocked": {
     "commands": [
-      "rm -rf",
-      "rm -rf /",
-      "rm -rf ~",
-      "rm -r",
-      "rm -fr",
+      "sudo",
+      "su",
+      "doas",
       "mkfs",
+      "fdisk",
+      "parted",
+      "wipefs",
+      "diskutil eraseDisk",
+      "diskutil eraseVolume",
+      "diskutil partitionDisk",
+      "dd",
       "shutdown",
       "reboot",
       "halt",
       "poweroff",
-      "fdisk",
-      "parted",
-      "wipefs",
-      "diskutil erasedisk",
-      "format",
-      "dd",
       "init 0",
       "init 6",
       "systemctl poweroff",
       "systemctl reboot",
-      "sudo",
-      "su",
-      "doas",
-      "git reset --hard",
-      "git clean -fd",
-      "chmod -r",
-      "chown -r",
-      "find -delete",
-      "find -exec rm",
-      "xargs rm",
-      "xargs -0 rm",
-      "do rm"
+      "rm -r /",
+      "rm -r ~"
     ],
     "paths": [
       ".env",
+      ".env.*",
+      "!.env.example",
+      "!.env.sample",
+      "!.env.template",
       ".ssh",
       ".aws",
       ".azure",
@@ -55,13 +48,36 @@
 
   "requires_confirmation": {
     "_comment": "session_whitelist_enabled is a legacy compatibility toggle; keep true for the current one-time approval grant flow.",
-    "commands": [],
-    "paths": [],
+    "commands": [
+      "rm -r",
+      "find -delete",
+      "find -exec rm",
+      "xargs rm",
+      "do rm",
+      "git reset --hard",
+      "git clean -f",
+      "git push --force",
+      "git push --mirror",
+      "git push --delete",
+      "@pipe-to-shell",
+      "@upload",
+      "chmod -R",
+      "chown -R"
+    ],
+    "paths": [
+      ".git/hooks"
+    ],
     "session_whitelist_enabled": true,
     "approval_security": {
       "max_failed_attempts_per_token": 5,
       "failed_attempt_window_seconds": 600
     }
+  },
+
+  "guidance": {
+    "_comment": "Adds a reason and an alternative to blocked commands. Add your own under rules, for example {\"npm publish\": {\"reason\": \"...\", \"alternative\": \"...\"}}.",
+    "explain_blocks": true,
+    "rules": {}
   },
 
   "allowed": {
@@ -160,8 +176,10 @@
     "_comment": "Optional per-agent policy overlay keyed by AIRG_AGENT_ID. Override sections supported: blocked, requires_confirmation, allowed, network, execution.",
     "example-agent-id": {
       "policy": {
-        "requires_confirmation": {
-          "commands": ["rm", "mv"]
+        "execution": {
+          "shell_workspace_containment": {
+            "mode": "enforce"
+          }
         }
       }
     }

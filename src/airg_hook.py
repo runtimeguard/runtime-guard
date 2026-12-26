@@ -2,10 +2,11 @@ import json
 import os
 import pathlib
 import platform
-import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
+
+import path_rules
 
 
 REDIRECTS = {
@@ -25,7 +26,7 @@ ALWAYS_ALLOW = {
     "WebSearch",
 }
 SENSITIVE_READ_SUFFIXES = (".env", ".pem", ".key")
-HOOK_VERSION = "v2.3.2"
+HOOK_VERSION = "v2.3.3"
 _POLICY_CACHE: dict[str, Any] = {"path": "", "mtime_ns": None, "blocked_paths": [], "blocked_extensions": []}
 
 
@@ -122,8 +123,8 @@ def _append_log(entry: dict[str, Any]) -> None:
         pass
 
 
-def _emit_deny(reason: str, *, hook_event_name: str = "PreToolUse") -> int:
-    payload = {
+def _emit_deny(reason: str, *, hook_event_name: str = "PreToolUse", claude_code: bool = False) -> int:
+    payload: dict[str, Any] = {
         "permission": "deny",
         "user_message": reason,
         "agent_message": reason,
@@ -137,6 +138,10 @@ def _emit_deny(reason: str, *, hook_event_name: str = "PreToolUse") -> int:
         "reason": reason,
         "message": reason,
     }
+    if claude_code:
+        # Claude Code ignores the whole answer, and runs the tool, if it finds a field it does not
+        # accept, such as "decision": "deny". Send only the documented part.
+        payload = {"hookSpecificOutput": payload["hookSpecificOutput"]}
     sys.stdout.write(json.dumps(payload))
     sys.stdout.flush()
     return 0
@@ -250,20 +255,21 @@ def _extract_path_candidates(tool_input: dict[str, Any]) -> list[str]:
 
 def _blocked_by_policy(path_candidate: str) -> str | None:
     blocked_paths, blocked_exts = _load_blocked_policy_rules()
-    lower = path_candidate.lower()
-    for blocked_path in blocked_paths:
-        if blocked_path and blocked_path in lower:
-            return f"blocked path pattern '{blocked_path}'"
-    for ext in blocked_exts:
-        if ext and re.search(rf"{re.escape(ext)}\\b", lower):
-            return f"blocked extension '{ext}'"
-    return None
+    entry = path_rules.matching_entry(path_candidate, blocked_paths)
+    if entry:
+        return f"blocked path pattern '{entry}'"
+    extension = path_rules.matching_extension(path_candidate, blocked_exts)
+    return f"blocked extension '{extension}'" if extension else None
 
 
 def _advanced_tool_violation(tool_name: str, tool_input: dict[str, Any]) -> str | None:
     if tool_name not in {"Read", "Glob", "Grep"}:
         return None
-    for candidate in _extract_path_candidates(tool_input):
+    candidates = _extract_path_candidates(tool_input)
+    if tool_name == "Glob":
+        # A Glob pattern is always a path, even without a slash. A Grep pattern is search text.
+        candidates.append(str(tool_input.get("pattern", "")))
+    for candidate in candidates:
         violated = _blocked_by_policy(candidate)
         if violated:
             return (
@@ -301,6 +307,8 @@ def main() -> int:
         if not isinstance(payload, dict):
             return _allow()
         hook_event = _hook_event_name(payload)
+        # Claude Code spells it "PreToolUse". Cursor spells it "preToolUse" and needs the other fields.
+        claude_code = payload.get("hook_event_name") == "PreToolUse"
 
         if hook_event == "beforeshellexecution":
             command = str(payload.get("command", "")).strip()
@@ -404,7 +412,7 @@ def main() -> int:
                         hook_detail=_extract_detail(tool_name, tool_input),
                     )
                 )
-                return _emit_deny(reason)
+                return _emit_deny(reason, claude_code=claude_code)
             advanced_reason = _advanced_tool_violation(tool_name, tool_input)
             if advanced_reason:
                 _append_log(
@@ -416,7 +424,7 @@ def main() -> int:
                         hook_detail=_extract_detail(tool_name, tool_input),
                     )
                 )
-                return _emit_deny(advanced_reason)
+                return _emit_deny(advanced_reason, claude_code=claude_code)
             _append_log(
                 _build_activity_entry(
                     payload=payload,
@@ -447,7 +455,7 @@ def main() -> int:
                     hook_redirect_tool=target,
                 )
             )
-            return _emit_deny(reason)
+            return _emit_deny(reason, claude_code=claude_code)
 
         _append_log(
             _build_activity_entry(

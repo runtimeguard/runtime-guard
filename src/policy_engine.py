@@ -1,4 +1,3 @@
-import datetime
 import hashlib
 import os
 import pathlib
@@ -7,7 +6,10 @@ import shlex
 from urllib.parse import urlparse
 
 from approvals import consume_approved_command
+import path_rules
 from audit import append_log_entry, build_log_entry
+from command_rules import file_arguments, rule_matches
+from default_rules import is_shipped_rule
 from config import (
     BASE_DIR,
     BACKUP_DIR,
@@ -20,6 +22,7 @@ from config import (
 )
 from models import PolicyResult
 from runtime_context import current_agent_session_id
+from shell_reader import Reading, expand_braces, program, read_command, tokenize
 from ui_auth import ui_api_token_path
 
 SERVER_RETRY_COUNTS: dict[str, int] = {}
@@ -488,29 +491,8 @@ def _runtime_protected_paths() -> set[pathlib.Path]:
     }
 
 
-def _blocked_path_matches(candidate: pathlib.Path, blocked_path: str) -> bool:
-    raw = str(blocked_path or "").strip()
-    if not raw:
-        return False
-    normalized = raw.replace("\\", "/")
-    lowered = normalized.lower()
-    candidate_lower = str(candidate).lower()
-
-    # Absolute policy paths are exact-match checked post-resolution.
-    if os.path.isabs(normalized) or normalized.startswith("~"):
-        try:
-            blocked_resolved = pathlib.Path(os.path.expanduser(normalized)).resolve()
-            return candidate == blocked_resolved
-        except Exception:
-            return False
-
-    # Dotfile/filename protections match path segments explicitly.
-    parts = [p.lower() for p in candidate.parts]
-    if "/" not in normalized:
-        return lowered in parts
-
-    # Relative fragments are matched on normalized suffix.
-    return candidate_lower.endswith(lowered)
+def _read(command: str) -> Reading:
+    return read_command(command, _extract_substitution_commands)
 
 
 def _candidate_paths_for_segment(
@@ -540,7 +522,8 @@ def _candidate_paths_for_segment(
         except Exception:
             next_cwd = cwd
 
-    candidates.extend(t for t in tokens[command_index + 1 :] if _looks_like_path_token(t))
+    if cmd_name not in {"echo", "printf"}:
+        candidates.extend(t for t in tokens[command_index + 1 :] if _looks_like_path_token(t))
     candidates.extend(_extract_redirection_targets(segment))
 
     for candidate in candidates:
@@ -599,9 +582,17 @@ def _has_dangerous_env_assignment(command: str) -> tuple[bool, str | None]:
 
 
 def _extract_redirection_targets(segment: str) -> list[str]:
-    # Capture basic shell redirection operands (`>`, `>>`, `<`, `<<`).
-    matches = re.findall(r"(?:^|\s)(?:>>|>|<<|<)\s*([^\s;|&]+)", segment)
-    return [m.strip().strip("'\"") for m in matches if m.strip()]
+    """File names after `>`, `>>` and `<`, with or without a space."""
+    targets: list[str] = []
+    redirect = ""
+    for kind, value in tokenize(segment):
+        if kind == "word":
+            if redirect and not (redirect == ">&" and (value.isdigit() or value == "-")):
+                targets.append(str(value))
+            redirect = ""
+        else:
+            redirect = str(value) if value[0] in "<>" or value.startswith("&>") else ""
+    return targets
 
 
 def shell_workspace_containment_check(command: str) -> tuple[bool, str | None, list[str]]:
@@ -707,44 +698,44 @@ def has_shell_unsafe_control_chars(command: str) -> bool:
     return any(ch in command for ch in ("\x00", "\n", "\r"))
 
 
-def build_command_matcher(pattern: str):
-    words = pattern.strip().split()
-    lower_pattern = pattern.lower()
-    if len(words) == 1:
-        regex = re.compile(rf"\b{re.escape(lower_pattern)}\b")
+def _argument_paths(command: str) -> list[pathlib.Path]:
+    """Files a command could touch, including ones inside options such as `--env-file=.env` or `file=@.env`."""
+    paths = [p for p in _command_path_candidates(command)]
+    for simple in _read(command).simples():
+        for word in file_arguments(simple):
+            for text in {piece for w in expand_braces(word) for piece in (w, *re.split(r"[=@:]", w))}:
+                if text and ("/" in text or "." in text or not any(ch.isspace() for ch in text)):
+                    try:
+                        paths.append(_resolve_candidate_path(text))
+                    except (OSError, RuntimeError, ValueError):
+                        continue
+    return paths
 
-        def _matches(cmd: str) -> bool:
-            if regex.search(cmd.lower()):
-                return True
-            tokens, _ = tokenize_command(cmd)
-            return lower_pattern in tokens
 
-        return _matches
-
-    def _matches(cmd: str) -> bool:
-        if lower_pattern in cmd.lower():
-            return True
-        tokens, _ = tokenize_command(cmd)
-        rebuilt = " ".join(tokens)
-        if lower_pattern in rebuilt:
-            return True
-        pattern_tokens = lower_pattern.split()
-        if not pattern_tokens:
+def _creates_from_example(command: str) -> bool:
+    """True for `cp .env.example .env` when there is no `.env` yet, so no secret is read or lost."""
+    entries = POLICY.get("blocked", {}).get("paths", [])
+    cwd = pathlib.Path(WORKSPACE_ROOT).resolve()
+    copies = 0
+    for simple in _read(command).simples():
+        words = simple.words
+        if simple.writes or simple.reads or any(w.dynamic for w in words):
             return False
-        i = 0
-        for tok in tokens:
-            if tok == pattern_tokens[i]:
-                i += 1
-                if i == len(pattern_tokens):
-                    return True
-        return False
-
-    return _matches
+        if program(words) == "cd" and len(words) == 2:
+            cwd = _resolve_candidate_path(words[1], cwd)
+            continue
+        if program(words) != "cp" or len(words) != 3 or any(w.startswith("-") for w in words[1:]):
+            return False
+        source, target = (_resolve_candidate_path(w, cwd) for w in words[1:])
+        is_example = any(e.startswith("!") and source.name.lower() == e[1:].lower() for e in entries)
+        if not is_example or path_rules.matching_entry(str(source), entries) or target.exists():
+            return False
+        copies += 1
+    return copies > 0
 
 
 def check_blocked_tier(command: str) -> tuple[str, str] | None:
     blocked = POLICY.get("blocked", {})
-    lower = command.lower()
     has_dangerous_assignment, assignment_key = _has_dangerous_env_assignment(command)
     if has_dangerous_assignment:
         return (
@@ -752,59 +743,68 @@ def check_blocked_tier(command: str) -> tuple[str, str] | None:
             "dangerous_env_assignment",
         )
 
-    for pattern in blocked.get("commands", []):
-        if build_command_matcher(pattern)(command):
-            return (
-                f"Blocked destructive command '{pattern}': this operation is prohibited by policy",
-                pattern,
-            )
+    reading = _read(command)
+    for rule in blocked.get("commands", []):
+        if rule_matches(str(rule), reading, broad=not is_shipped_rule(str(rule))):
+            return (f"Command '{rule}' is blocked by policy", str(rule))
 
-    candidates = _command_path_candidates(command)
+    candidates = _argument_paths(command)
     protected = _runtime_protected_paths()
+    from_example = _creates_from_example(command)
     for candidate in candidates:
         if candidate in protected:
             return (
                 f"Path '{candidate}' is protected runtime state and is not accessible via execute_command",
                 "runtime_protected_path",
             )
-        for path in blocked.get("paths", []):
-            if _blocked_path_matches(candidate, str(path)):
-                return (
-                    f"Sensitive path access not permitted: '{path}' may contain secrets or critical system configuration",
-                    str(path),
-                )
+        entry = None if from_example else path_rules.matching_entry(str(candidate), blocked.get("paths", []))
+        if entry:
+            return (_blocked_path_reason(entry), str(entry))
+        extension = path_rules.matching_extension(str(candidate), blocked.get("extensions", []))
+        if extension:
+            return (_blocked_extension_reason(extension), str(extension))
 
-    for ext in blocked.get("extensions", []):
-        if re.search(rf"{re.escape(ext)}\b", lower):
-            return (
-                f"Sensitive file extension not permitted: '{ext}' files may contain private keys or certificates",
-                ext,
-            )
+    # Code for an interpreter, or `cat "$(echo .env)"`, cannot be split into paths, so search the text.
+    computed = [w for s in reading.simples() for w in file_arguments(s) if "$(" in w or "`" in w]
+    for text in [*reading.opaque, *computed]:
+        for extension in blocked.get("extensions", []):
+            if re.search(rf"\w{re.escape(str(extension))}\b", text, re.IGNORECASE):
+                return (_blocked_extension_reason(extension), str(extension))
+        for word in re.split(r"[\s'\"()\[\],;=]+", text):
+            entry = path_rules.matching_entry(word, blocked.get("paths", [])) if word else None
+            if entry:
+                return (_blocked_path_reason(entry), str(entry))
 
     return None
+
+
+def _blocked_path_reason(entry: str) -> str:
+    return f"Sensitive path access not permitted: '{entry}' may contain secrets or critical system configuration"
+
+
+def _blocked_extension_reason(extension: str) -> str:
+    return f"Sensitive file extension not permitted: '{extension}' files may contain private keys or certificates"
 
 
 def check_confirmation_tier(command: str) -> tuple[str, str] | None:
     conf = POLICY.get("requires_confirmation", {})
-    lower = command.lower()
-    agent_session_id = current_agent_session_id()
+    found: tuple[str, str] | None = None
 
-    for pattern in conf.get("commands", []):
-        if build_command_matcher(pattern)(command):
-            whitelist_enabled = conf.get("session_whitelist_enabled", True)
-            if whitelist_enabled and consume_approved_command(agent_session_id, command):
-                return None
-            return (f"Command '{pattern}' requires explicit confirmation before execution", pattern)
-
-    for candidate in _command_path_candidates(command):
-        for path in conf.get("paths", []):
-            if _blocked_path_matches(candidate, str(path)):
-                whitelist_enabled = conf.get("session_whitelist_enabled", True)
-                if whitelist_enabled and consume_approved_command(agent_session_id, command):
-                    return None
-                return (f"Access to path '{path}' requires explicit confirmation", str(path))
-
-    return None
+    reading = _read(command)
+    for rule in conf.get("commands", []):
+        if rule_matches(str(rule), reading, broad=not is_shipped_rule(str(rule))):
+            found = (f"Command '{rule}' requires explicit confirmation before execution", str(rule))
+            break
+    if found is None:
+        for candidate in _argument_paths(command):
+            entry = path_rules.matching_entry(str(candidate), conf.get("paths", []))
+            if entry:
+                found = (f"Access to path '{entry}' requires explicit confirmation", str(entry))
+                break
+    if found and conf.get("session_whitelist_enabled", True):
+        if consume_approved_command(current_agent_session_id(), command):
+            return None
+    return found
 
 
 def log_policy_conflict(command: str, normalized: str, matching_tiers: list) -> None:
@@ -911,25 +911,23 @@ def is_protected_runtime_path(path: str) -> bool:
 
 def check_path_policy(path: str, tool: str | None = None) -> tuple[str, str] | None:
     blocked = POLICY.get("blocked", {})
-    lower_path = str(path).lower()
     try:
         resolved = pathlib.Path(path).resolve()
     except Exception:
         resolved = pathlib.Path(path)
 
-    for blocked_path in blocked.get("paths", []):
-        if _blocked_path_matches(resolved, str(blocked_path)):
-            return (
-                f"Sensitive path access not permitted: '{blocked_path}' may contain secrets or critical system configuration",
-                blocked_path,
-            )
+    entry = path_rules.matching_entry(str(resolved), blocked.get("paths", []))
+    if entry:
+        return (_blocked_path_reason(entry), str(entry))
 
-    for ext in blocked.get("extensions", []):
-        if re.search(rf"{re.escape(ext)}\b", lower_path):
-            return (
-                f"Sensitive file extension not permitted: '{ext}' files may contain private keys or certificates",
-                ext,
-            )
+    extension = path_rules.matching_extension(str(path), blocked.get("extensions", []))
+    if extension:
+        return (_blocked_extension_reason(extension), str(extension))
+
+    if tool in {"write_file", "edit_file", "delete_file"}:
+        entry = path_rules.matching_entry(str(resolved), POLICY.get("requires_confirmation", {}).get("paths", []))
+        if entry:
+            return (f"Changing '{entry}' needs operator approval, which {tool} cannot request", str(entry))
 
     if is_protected_runtime_path(path):
         return (

@@ -12,6 +12,7 @@ from backup import backup_command_targets, extract_paths
 from command_targets import modification_targets
 from config import AGENT_ID, MAX_RETRIES, POLICY, SERVER_BUILD, WORKSPACE_ROOT, refresh_policy_if_changed
 from executor import run_shell_command
+from guidance import DELIBERATE, explains_blocks, why_and_instead
 from models import PolicyResult
 from policy_engine import (
     check_policy,
@@ -247,8 +248,15 @@ def _requires_confirmation_response(command: str, result: PolicyResult, sentinel
             "Script Sentinel context: policy-intent match detected for script execution target(s): "
             f"{_script_sentinel_preview(sentinel_eval)}\n"
         )
+    explained = ""
+    if explains_blocks():
+        explained = (
+            f"{why_and_instead(result)}\n"
+            "If nobody is available to approve it, leave this step undone, say so in your report, and carry on with the rest.\n\n"
+        )
     return (
         f"[POLICY BLOCK] {result.reason}\n\n"
+        f"{explained}"
         "This command requires an explicit confirmation handshake.\n"
         f"{sentinel_context}"
         "Ask a human operator to approve it via the control-plane GUI/API using this exact command and token, then retry execute_command:\n"
@@ -258,13 +266,18 @@ def _requires_confirmation_response(command: str, result: PolicyResult, sentinel
 
 
 def _blocked_response(result: PolicyResult, *, final_block: bool, server_retry_count: int) -> str:
+    explained = f"{why_and_instead(result)}\n{DELIBERATE}\n\n" if explains_blocks() else ""
     if final_block:
         return (
             f"[POLICY BLOCK] {result.reason}\n\n"
+            f"{explained}"
             f"Maximum retries reached ({MAX_RETRIES}/{MAX_RETRIES}). "
             "This action is permanently blocked for the current request. "
             "No further attempts will be accepted."
         )
+    if explained:
+        # Offering more attempts would invite the agent to look for a way round.
+        return f"[POLICY BLOCK] {result.reason}\n\n{explained}(Attempt {server_retry_count}/{MAX_RETRIES}.)"
     attempts_remaining = MAX_RETRIES - server_retry_count
     return (
         f"[POLICY BLOCK] {result.reason}\n\n"

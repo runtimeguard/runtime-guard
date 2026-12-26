@@ -1,15 +1,15 @@
 # STATUS
 
-Last updated: 2026-12-25 (v2.3.2)
+Last updated: 2026-12-26 (v2.3.3)
 
 ## Branches
 1. Active integration branch: `dev`
 2. Stable release branch: `main`
 
 ## Release state
-1. Current integration version on `dev`: `v2.3.2`
-2. Latest stable release on `main`: `v2.3.2`
-3. Package version in source: `2.3.2`
+1. Current integration version on `dev`: `v2.3.3`
+2. Latest stable release on `main`: `v2.3.3`
+3. Package version in source: `2.3.3`
 4. Stable release notes: `CHANGELOG.md`
 5. Development history: `docs/CHANGELOG_DEV.md`
 
@@ -28,6 +28,10 @@ Last updated: 2026-12-25 (v2.3.2)
 12. Default blocked paths now cover common cloud/developer credential stores in addition to AIRG runtime artifacts.
 13. The web GUI needs a sign-in token for every change. `airg login` prints the sign-in link.
 14. Shell command backups copy only what a command deletes, moves or overwrites, up to `audit.backup_max_mb`.
+15. Command rules match the programs a command would run, including inside wrappers, substitutions and `-c` strings, not words anywhere in the text.
+16. Blocked and ask-first replies include a reason and an alternative (`guidance` in policy).
+17. `airg policy-update` brings an existing policy up to the current defaults.
+18. Claude Code accepts AIRG's hook refusals. Before 2.3.3, Claude Code 2.1.358 ignored them.
 
 ## v2.1 highlights
 1. Security hardening for command substitution parsing in `execute_command` now covers nested `$(...)`, backticks, and process substitution contexts for network/tier enforcement.
@@ -46,11 +50,13 @@ Last updated: 2026-12-25 (v2.3.2)
 
 ## Known boundary
 1. AIRG enforces only operations routed through AIRG MCP tools.
-2. Native client tools outside MCP can bypass AIRG policy unless client hardening is applied.
+2. Native client tools outside MCP can bypass AIRG policy unless client hardening is applied. In Claude Code, the `Read`, `Glob` and `Grep` check is optional and off by default.
 3. In STDIO deployments, identity separation is effectively the MCP profile tuple (`AIRG_AGENT_ID` + workspace), not per-instance authenticated identity.
 
 ## Next focus areas
-1. Agent hardening quality and posture signal accuracy across supported clients.
-2. Continued documentation/runtime parity as v2.x features evolve.
-3. Future research: authenticated HTTP/SSE transport for stronger per-instance identity.
-4. Remaining P2 hardening: approval HMAC persistence failure behavior, telemetry endpoint pinning/allowlisting, and audit-log tamper evidence.
+1. Command sandbox (`specs/001-sandbox-executor`), for what static checks cannot see.
+2. Turn on the Claude Code `Read`/`Glob`/`Grep` check by default, and recognise wildcards that match protected files.
+3. Agent hardening quality and posture signal accuracy across supported clients.
+4. Continued documentation/runtime parity as v2.x features evolve.
+5. Future research: authenticated HTTP/SSE transport for stronger per-instance identity.
+6. Remaining P2 hardening: approval HMAC persistence failure behavior, telemetry endpoint pinning/allowlisting, and audit-log tamper evidence.

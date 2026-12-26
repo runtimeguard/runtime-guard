@@ -1,6 +1,6 @@
 # AI Runtime Guard Manual
 
-This manual documents current runtime behavior for v2.3.2.
+This manual documents current runtime behavior for v2.3.3.
 
 ## 1. Runtime Surface
 AIRG MCP tools:
@@ -41,6 +41,25 @@ Substitution coverage:
 2. Commands discovered in those inner contexts are evaluated by the same network and command-tier gates as top-level commands.
 3. This remains best-effort static analysis of shell text, not a full shell interpreter.
 
+Default command rules:
+1. `blocked`: `sudo`, `su`, `doas`, disk tools (`mkfs`, `dd`, `fdisk` and similar), shutdown and restart commands, and deleting the home folder or the whole disk.
+2. `requires_confirmation`: recursive or bulk deletes (`rm -r`, `find -delete`), `git reset --hard`, `git clean -f`, force pushes, deleting remote branches, `@pipe-to-shell`, `@upload`, and `chmod -R` or `chown -R`.
+3. Everything else is `allowed`, subject to the path, network and Script Sentinel checks.
+
+How rules match:
+1. A rule matches the command that runs, not words in its text. `rm -r` matches `rm -rf x`, `rm --recursive x` and `env A=1 rm -r x`, but not `echo "rm -r"`.
+2. Rules that are not part of the AIRG defaults also match their words anywhere in the command.
+3. `@pipe-to-shell` matches running a download directly. `@upload` matches sending files or output to another computer. Localhost is not included.
+
+Guidance:
+1. A blocked or ask-first reply gives a reason and an alternative.
+2. Add your own text in `policy.json`: `"guidance": {"rules": {"npm publish": {"reason": "...", "alternative": "..."}}}`.
+3. Set `guidance.explain_blocks` to `false` to turn this off.
+
+Updating an existing policy:
+1. `airg policy-update` lists what would change. Nothing is saved.
+2. `airg policy-update --apply` saves it. Your own rules are kept, and Revert in the GUI undoes it.
+
 Retry behavior:
 1. Blocked non-confirmation decisions use server-side retry tracking.
 2. Confirmation-tier decisions do not consume that retry bucket.
@@ -70,6 +89,10 @@ Boundary:
 2. `allowed.paths_whitelist` can extend permitted roots.
 3. `allowed.max_directory_depth` applies to directory listing depth controls.
 4. The default blocked path set includes AIRG runtime state plus common credential stores such as `.ssh`, `.aws`, `.azure`, `.config/gcloud`, `.docker/config.json`, `.kube`, `.netrc`, `.npmrc`, and `.pypirc`.
+   Environment files (`.env` and `.env.*`) and files ending in `.pem` or `.key` are blocked too. Example files such as `.env.example` are allowed.
+5. An entry can be a name (`.ssh`), a wildcard (`.env.*`), part of a path (`.docker/config.json`), a full path, or an exception (`!.env.example`).
+6. File tools cannot change files listed in `requires_confirmation.paths` (default `.git/hooks`), because they cannot ask for approval. Commands that touch them ask first.
+7. File tools always stay inside the workspace. Shell commands do so only when `execution.shell_workspace_containment.mode` is `enforce`. The default is `off`.
 
 ## 6. Approvals
 1. `requires_confirmation` commands return tokenized block responses.
@@ -101,7 +124,32 @@ Identity model:
 1. Per-agent policy overlays resolve by `AIRG_AGENT_ID`.
 2. In STDIO deployments, practical separation is usually the tuple (`AIRG_AGENT_ID`, workspace profile).
 
-## 10. Cursor Hardening (GUI)
+## 10. Claude Code Hardening (GUI)
+Use this flow in `Settings -> Agents` for Claude Code profiles:
+1. Configure MCP first with `Apply MCP Config`.
+2. Open `Security Posture`, choose the `Config scope` (`Project` is the default) and the controls, and apply them.
+3. Restart Claude Code.
+
+Control groups:
+1. `STANDARD`: MCP configuration only. Claude's own tools still work and are not checked.
+2. `STRICT`: a hook refuses `Bash`, `Write`, `Edit` and `MultiEdit` and points Claude to the AIRG tools. The same tools are also denied in Claude Code's own permissions, so there are two locks.
+3. `MAXIMUM`: Claude Code's sandbox is on, and commands cannot leave it.
+4. `OPTIONAL`: the `Read/Glob/Grep hook` checks those tools against `blocked.paths` and `blocked.extensions`. It is off by default. Turn it on if the workspace holds secrets.
+
+Limits of the optional hook:
+1. It checks the file, folder or pattern Claude asks for, not the results. A `Grep` over a whole folder can still show lines from a protected file inside it.
+2. It only checks. Unlike the `STRICT` tools, `Read`, `Glob` and `Grep` have no second lock.
+
+Versions before 2.3.3:
+1. Claude Code ignored refusals from the AIRG hook and ran the tool, while `activity.log` recorded `blocked`. This was confirmed on Claude Code 2.1.358. Older Claude Code versions were not tested.
+2. `Bash`, `Write`, `Edit` and `MultiEdit` were still stopped where the permission rules from `STRICT` were in place. The optional hook had no effect.
+3. For those versions, do not rely on `airg-hook` entries in `activity.log` that say `blocked`.
+
+Checking the hook:
+1. Applying the controls again is not needed after an upgrade, as long as AIRG is installed in the same place.
+2. From a source checkout, `python scripts/check_claude_hook.py --hook airg-hook` tests your installed hook against the real Claude Code. It makes one small Claude call and uses a temporary folder with fake data.
+
+## 11. Cursor Hardening (GUI)
 Use this flow in `Settings -> Agents` for Cursor profiles:
 1. Select a Cursor profile and ensure MCP is configured first with `Apply MCP Config`.
 2. Open `Security Posture` and choose `Config scope`:
@@ -122,7 +170,7 @@ Verification:
 1. Re-open `Security Posture` and check signals for `hook_enforcement_active`, `hook_fail_closed_active`, and `sandbox_hardened`.
 2. Optional signals are `permissions_airg_allowlist_configured`, `permissions_terminal_allowlist_locked`, `optional_read_hooks_active`, and `cursorignore_synced`.
 
-## 11. Codex Hardening (GUI)
+## 12. Codex Hardening (GUI)
 Use this flow in `Settings -> Agents` for Codex profiles:
 1. Select a Codex profile and configure MCP first with `Apply MCP Config`.
 2. Choose `Global` or `Project` scope in the profile.
@@ -149,7 +197,7 @@ Notes:
 2. Codex may continue to write user-approved allowlist entries into `~/.codex/rules/default.rules`; this is separate from AIRG-managed policy mirror state.
 3. Project `.codex` trust lives in user `~/.codex/config.toml`, but AIRG does not write Codex tool approval entries to that user-layer file.
 
-## 12. Known Boundaries
+## 13. Known Boundaries
 1. AIRG enforces only AIRG MCP tool calls.
 2. Native client tools outside MCP can bypass AIRG unless separately restricted in the client.
 3. Client capabilities differ; some hardening controls are unavailable on some agents.
@@ -159,12 +207,13 @@ Failure modes and practical limitations:
 2. Command substitution and shell parsing are best-effort static analysis, not full shell interpretation.
 3. Network enforcement depends on marker/domain extraction from command text and tokenized URL forms.
 4. Shell workspace containment is heuristic path-token analysis and can run in `off` or `monitor` mode.
-5. Script Sentinel write-time coverage applies only to content written via AIRG `write_file` / `edit_file`.
-6. Mention-only sentinel matches are audit-visible but non-enforcing.
-7. In STDIO deployments, practical identity separation is profile/environment based, not authenticated per-instance identity.
+5. Rules match programs AIRG knows. A file name or command built while a command runs, a wildcard that matches a protected file without naming it (`find . -name "*.old"`), or an upload through a tool such as `aws` or `gh` is not recognised.
+6. Script Sentinel write-time coverage applies only to content written via AIRG `write_file` / `edit_file`.
+7. Mention-only sentinel matches are audit-visible but non-enforcing.
+8. In STDIO deployments, practical identity separation is profile/environment based, not authenticated per-instance identity.
 
-## 13. Hardening Checklist (Recommended Baseline)
-1. Route all file/shell operations through AIRG MCP tools and disable risky native tools where the client supports it.
+## 14. Hardening Checklist (Recommended Baseline)
+1. Route all file/shell operations through AIRG MCP tools and disable risky native tools where the client supports it. In Claude Code, also turn on the optional `Read/Glob/Grep hook`.
 2. Enable and verify hook enforcement (`preToolUse`, `beforeShellExecution`, `beforeMCPExecution`; optional `beforeReadFile`) in clients that support hooks.
 3. Set `network.enforcement_mode` to `enforce`; use `allowed_domains` and set `block_unknown_domains=true` for default-deny egress control.
 4. Set `execution.shell_workspace_containment.mode` to `enforce` and keep `exempt_commands` minimal.
@@ -173,7 +222,7 @@ Failure modes and practical limitations:
 7. Use distinct `AIRG_AGENT_ID` values per agent profile/workspace and avoid shared identities for high-sensitivity workflows.
 8. Periodically validate posture and bypass resistance using `tests/test_airg_hook.py`, `tests/test_attacker_suite.py`, and substitution tests.
 
-## 14. Telemetry
+## 15. Telemetry
 1. AIRG supports optional anonymous telemetry with one aggregate payload per UTC day when enabled.
 2. Setup/update flow prompts for telemetry opt-in with default Yes.
 3. You can change telemetry preference at any time in GUI: `Policy -> Advanced -> Anonymous telemetry` (`Enable/Disable` + `See Payload`).
