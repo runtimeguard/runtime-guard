@@ -1,6 +1,6 @@
 # AI Runtime Guard Manual
 
-This manual documents current runtime behavior for v2.3.3.
+This manual documents current runtime behavior for v2.3.4.
 
 ## 1. Runtime Surface
 AIRG MCP tools:
@@ -140,14 +140,17 @@ Limits of the optional hook:
 1. It checks the file, folder or pattern Claude asks for, not the results. A `Grep` over a whole folder can still show lines from a protected file inside it.
 2. It only checks. Unlike the `STRICT` tools, `Read`, `Glob` and `Grep` have no second lock.
 
-Versions before 2.3.3:
-1. Claude Code ignored refusals from the AIRG hook and ran the tool, while `activity.log` recorded `blocked`. This was confirmed on Claude Code 2.1.358. Older Claude Code versions were not tested.
-2. `Bash`, `Write`, `Edit` and `MultiEdit` were still stopped where the permission rules from `STRICT` were in place. The optional hook had no effect.
-3. For those versions, do not rely on `airg-hook` entries in `activity.log` that say `blocked`.
+Versions before 2.3.4:
+1. AIRG could write the hook into settings as plain `airg-hook`. If Claude Code could not find that name, the hook never ran, although the GUI showed it as active.
+2. Before 2.3.3, Claude Code also ignored refusals from the AIRG hook and ran the tool, while `activity.log` recorded `blocked`. This was confirmed on Claude Code 2.1.358. Older Claude Code versions were not tested.
+3. In both cases, `Bash`, `Write`, `Edit` and `MultiEdit` were still stopped where the permission rules from `STRICT` were in place. The optional hook had no effect.
+4. For versions before 2.3.3, do not rely on `airg-hook` entries in `activity.log` that say `blocked`.
 
 Checking the hook:
-1. Applying the controls again is not needed after an upgrade, as long as AIRG is installed in the same place.
-2. From a source checkout, `python scripts/check_claude_hook.py --hook airg-hook` tests your installed hook against the real Claude Code. It makes one small Claude call and uses a temporary folder with fake data.
+1. `Hook active` in the GUI means AIRG ran the hook and got an answer the client accepts. If it shows `Set, but not working`, read the reason and press `Apply`.
+2. `airg-doctor` runs the same check for every agent profile.
+3. After an upgrade, run `airg-doctor`. Press `Apply` again for any profile it names, for example if AIRG is now installed in a different place.
+4. From a source checkout, `python scripts/check_claude_hook.py --hook /full/path/to/airg-hook` tests your installed hook against the real Claude Code. It makes one small Claude call and uses a temporary folder with fake data.
 
 ## 11. Cursor Hardening (GUI)
 Use this flow in `Settings -> Agents` for Cursor profiles:

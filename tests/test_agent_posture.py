@@ -260,7 +260,8 @@ class AgentPostureTests(unittest.TestCase):
         self.assertEqual(set(row.get("mcp_detected_scopes", [])), {"project", "global"})
         self.assertTrue(bool(row.get("mcp_scope_match")))
 
-    def test_cursor_posture_yellow_when_hook_enforcement_present(self) -> None:
+    @patch("agent_posture.hook_check.problem", return_value=None)
+    def test_cursor_posture_yellow_when_hook_enforcement_present(self, _problem) -> None:
         project_cfg = self.workspace / ".cursor" / "mcp.json"
         project_cfg.parent.mkdir(parents=True, exist_ok=True)
         project_cfg.write_text(json.dumps(self._mcp_payload(), indent=2))
@@ -296,7 +297,8 @@ class AgentPostureTests(unittest.TestCase):
         self.assertTrue(bool(row.get("signals", {}).get("hook_enforcement_active")))
         self.assertFalse(bool(row.get("signals", {}).get("sandbox_hardened")))
 
-    def test_cursor_posture_green_when_hooks_fail_closed_and_sandbox_hardened(self) -> None:
+    @patch("agent_posture.hook_check.problem", return_value=None)
+    def test_cursor_posture_green_when_hooks_fail_closed_and_sandbox_hardened(self, _problem) -> None:
         project_cfg = self.workspace / ".cursor" / "mcp.json"
         project_cfg.parent.mkdir(parents=True, exist_ok=True)
         project_cfg.write_text(json.dumps(self._mcp_payload(), indent=2))

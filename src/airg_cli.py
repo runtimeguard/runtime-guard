@@ -956,6 +956,31 @@ def _fmt_mode(path: pathlib.Path) -> str:
         return "n/a"
 
 
+def _hook_issues(paths: dict[str, pathlib.Path]) -> list[str]:
+    """Run AIRG's hook as Claude Code and Cursor would, then check each agent profile's settings."""
+    import agent_configs
+    import agent_posture
+    import hook_check
+
+    issues: list[str] = []
+    own = hook_check.own_hook_command()
+    for client, name in (("claude_code", "Claude Code"), ("cursor", "Cursor")):
+        found = hook_check.problem(own, client)
+        if found:
+            issues.append(f"{name} hook: {found}")
+        else:
+            print(f"[ok] The {name} hook runs and gives an answer {name} accepts ({own})")
+    registry = agent_configs.load_registry(paths)
+    for profile in registry.get("profiles", []) if isinstance(registry, dict) else []:
+        row = agent_posture.build_posture_for_profile(profile)
+        found = row.get("hook_problem")
+        if found:
+            issues.append(f"Agent '{profile.get('name', 'unnamed')}' ({profile.get('workspace', '')}): {found}")
+        elif any((row.get("hook_configured") or {}).values()):
+            print(f"[ok] Agent '{profile.get('name', 'unnamed')}': the hook in its settings works")
+    return issues
+
+
 def main_doctor() -> None:
     paths = _resolve_paths()
     _apply_runtime_env(paths)
@@ -1101,6 +1126,8 @@ def main_doctor() -> None:
                 warnings.append("Reports db last_ingested_at is present but unreadable.")
     except Exception as exc:
         warnings.append(f"Reports DB check failed: {exc}")
+
+    issues.extend(_hook_issues(paths))
 
     for w in warnings:
         print(f"[warn] {w}")

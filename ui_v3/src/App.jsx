@@ -5893,7 +5893,8 @@ export default function App() {
       if (!profileId) return
       setProfileActionLoading(profileId, true)
       setSettingsError('')
-      const rawOptions = hardeningOptionsByProfile[profileId] || defaultHardeningOptionsForProfile(row || {})
+      // Save what the form shows, not the defaults, when nothing was changed.
+      const rawOptions = hardeningOptionsByProfile[profileId] || hardeningBaselineForProfile(row || {}, row || {})
       const optionsPayload = {
         ...rawOptions,
         scope: normalizeScopeForAgentType(row?.agent_type, rawOptions?.scope || row?.agent_scope),
@@ -6028,7 +6029,8 @@ export default function App() {
     const selectedStatusNormalized = deriveStatusFromSignals(selectedProfile, selectedPosture)
     const hardeningBaselineForProfile = (profile, posture) => {
       const defaults = defaultHardeningOptionsForProfile(profile || {})
-      const signals = posture?.signals || {}
+      // The form shows what the settings ask for, even when the hook itself does not work.
+      const signals = { ...(posture?.signals || {}), ...(posture?.hook_configured || {}) }
       if (String(profile?.agent_type || '').trim().toLowerCase() === 'claude_code') {
         const strictReady = Boolean(signals?.tier1_hook_active) && Boolean(signals?.native_tools_restricted)
         return {
@@ -6075,6 +6077,7 @@ export default function App() {
     const selectedHardeningOpen = Boolean(hardeningPanelOpenByProfile[selectedProfileId])
     const selectedSignalScopes = selectedPosture?.signal_scopes || {}
     const selectedSignals = selectedPosture?.signals || {}
+    const selectedHookProblem = String(selectedPosture?.hook_problem || '')
 
     const postureCardTheme = {
       gray: { border: '#d1d5db', bg: '#f8fafc', iconBg: '#e5e7eb', iconFg: '#64748b', icon: '•', label: 'Off' },
@@ -6158,9 +6161,12 @@ export default function App() {
       const rawValue = selectedSignals?.[row.key]
       const optionalClaudeHook = selectedAgentType === 'claude_code' && row.key === 'tier2_hook_active'
       const optionalCursorSignal = selectedAgentType === 'cursor' && ['permissions_airg_allowlist_configured', 'permissions_terminal_allowlist_locked', 'optional_read_hooks_active', 'cursorignore_synced'].includes(row.key)
+      const hookBroken = Boolean(selectedHookProblem) && !rawValue && Boolean(selectedPosture?.hook_configured?.[row.key])
       const state = notSupported
         ? 'na'
-        : (rawValue ? 'pass' : ((optionalClaudeHook || optionalCursorSignal) ? 'na' : 'fail'))
+        : hookBroken
+          ? 'fail'
+          : (rawValue ? 'pass' : ((optionalClaudeHook || optionalCursorSignal) ? 'na' : 'fail'))
       const scopeList = Array.isArray(selectedSignalScopes?.[row.key]) ? selectedSignalScopes[row.key] : []
       const scopeDetail = scopeList.length
         ? `Configured in ${scopeList.map((scope) => mcpScopeLabels[scope] || scope).join(', ')} scope${scopeList.length === 1 ? '' : 's'}`
@@ -6179,7 +6185,7 @@ export default function App() {
         )
         : state === 'na'
           ? ((optionalClaudeHook || optionalCursorSignal) ? 'Optional control' : 'Not supported by this client')
-          : row.failText
+          : hookBroken ? `Set, but not working. ${selectedHookProblem}` : row.failText
       const codexDetail = (() => {
         if (selectedAgentType !== 'codex') return detail
         if (row.key === 'sandbox_mode_maximum') {
@@ -6299,7 +6305,8 @@ export default function App() {
     }
     const selectedPendingEnforcementChanges = (
       Boolean(selectedPosture?.signals?.airg_mcp_present)
-      && JSON.stringify(comparableHardening(selectedAgentType, selectedHardeningOptions)) !== JSON.stringify(comparableHardening(selectedAgentType, selectedHardeningBaseline))
+      && (Boolean(selectedHookProblem)
+        || JSON.stringify(comparableHardening(selectedAgentType, selectedHardeningOptions)) !== JSON.stringify(comparableHardening(selectedAgentType, selectedHardeningBaseline)))
     )
 
     const typeLabelFor = (profile) => {
