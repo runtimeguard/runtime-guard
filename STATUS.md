@@ -1,15 +1,15 @@
 # STATUS
 
-Last updated: 2026-12-26 (v2.3.3)
+Last updated: 2026-12-26 (v2.3.4)
 
 ## Branches
 1. Active integration branch: `dev`
 2. Stable release branch: `main`
 
 ## Release state
-1. Current integration version on `dev`: `v2.3.3`
-2. Latest stable release on `main`: `v2.3.3`
-3. Package version in source: `2.3.3`
+1. Current integration version on `dev`: `v2.3.4`
+2. Latest stable release on `main`: `v2.3.4`
+3. Package version in source: `2.3.4`
 4. Stable release notes: `CHANGELOG.md`
 5. Development history: `docs/CHANGELOG_DEV.md`
 
@@ -32,6 +32,7 @@ Last updated: 2026-12-26 (v2.3.3)
 16. Blocked and ask-first replies include a reason and an alternative (`guidance` in policy).
 17. `airg policy-update` brings an existing policy up to the current defaults.
 18. Claude Code accepts AIRG's hook refusals. Before 2.3.3, Claude Code 2.1.358 ignored them.
+19. The GUI and `airg-doctor` run the hook before calling it active.
 
 ## v2.1 highlights
 1. Security hardening for command substitution parsing in `execute_command` now covers nested `$(...)`, backticks, and process substitution contexts for network/tier enforcement.

@@ -12,6 +12,8 @@ import tomllib
 from datetime import UTC, datetime
 from typing import Any
 
+from hook_check import own_hook_command
+
 
 CLAUDE_NATIVE_TOOLS = ["Bash", "Glob", "Grep", "Read", "Write", "Edit", "MultiEdit"]
 CLAUDE_SCOPES = {"local", "project", "user"}
@@ -812,37 +814,6 @@ def _render_codex_tier3_config(options: dict[str, Any]) -> str:
     return "\n".join([CODEX_TIER3_BEGIN, body, CODEX_TIER3_END]).strip() + "\n"
 
 
-def _resolve_airg_hook_command() -> str:
-    explicit = str(os.environ.get("AIRG_HOOK_COMMAND", "")).strip()
-    if explicit:
-        parts = shlex.split(explicit)
-        if parts:
-            cmd = parts[0]
-            if os.path.isabs(cmd):
-                return cmd
-            resolved = shutil.which(cmd)
-            if resolved:
-                return str(pathlib.Path(resolved).resolve())
-            return cmd
-        return explicit
-
-    venv = str(os.environ.get("VIRTUAL_ENV", "")).strip()
-    if venv:
-        candidate = pathlib.Path(venv) / "bin" / "airg-hook"
-        if candidate.exists() and os.access(candidate, os.X_OK):
-            return str(candidate.resolve())
-
-    exe_dir = pathlib.Path(sys.executable).resolve().parent
-    candidate = exe_dir / "airg-hook"
-    if candidate.exists() and os.access(candidate, os.X_OK):
-        return str(candidate.resolve())
-
-    resolved = shutil.which("airg-hook")
-    if resolved:
-        return str(pathlib.Path(resolved).resolve())
-    return "airg-hook"
-
-
 def _is_airg_hook_command(value: Any) -> bool:
     cmd = str(value or "").strip()
     if not cmd:
@@ -880,7 +851,7 @@ def _set_airg_hook(
     basic_enforcement: bool,
     advanced_enforcement: bool,
 ) -> None:
-    hook_command = _resolve_airg_hook_command()
+    hook_command = own_hook_command()
     hooks_payload = settings.get("hooks")
     hooks = hooks_payload if isinstance(hooks_payload, dict) else {}
     pre = hooks.get("PreToolUse")
@@ -1199,7 +1170,7 @@ def _set_cursor_airg_hooks(
     fail_closed: bool,
 ) -> dict[str, Any]:
     after = _deep_copy(before) if isinstance(before, dict) else {}
-    hook_command = _resolve_airg_hook_command()
+    hook_command = own_hook_command()
     hooks_payload = after.get("hooks")
     hooks = hooks_payload if isinstance(hooks_payload, dict) else {}
     cleaned: dict[str, list[dict[str, Any]]] = {}

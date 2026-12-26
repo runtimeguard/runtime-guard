@@ -164,7 +164,7 @@ Notes:
 5. AIRG remove-everything flow removes those AIRG-specific entries from `<workspace>/.claude/settings.local.json` and leaves unrelated settings unchanged.
 
 ### Hardening (recommended)
-Claude Code has its own `Bash`, `Write`, `Edit` and `Read` tools outside MCP. To restrict them, use `Settings -> Agents -> Security Posture`. See [Claude Code Hardening](./MANUAL.md#10-claude-code-hardening-gui). The hook needs AIRG 2.3.3 or later.
+Claude Code has its own `Bash`, `Write`, `Edit` and `Read` tools outside MCP. To restrict them, use `Settings -> Agents -> Security Posture`. See [Claude Code Hardening](./MANUAL.md#10-claude-code-hardening-gui). The hook needs AIRG 2.3.4 or later. Run `airg-doctor` to check it.
 
 ### Workspace instructions (optional)
 As an extra nudge, you can also tell Claude to use the AIRG tools:

@@ -28,6 +28,7 @@ Core flow:
 10. `src/reports.py`: log ingestion and analytics storage.
 11. `src/agent_configurator.py` + `src/agent_posture.py`: agent profile/config/posture orchestration.
 12. `src/airg_hook.py`: the `airg-hook` command that Claude Code and Cursor run before a native tool. It is a separate process and does not use the MCP server.
+13. `src/hook_check.py`: finds that program and tests that it runs and answers correctly.
 
 ## 3. Effective Policy Model
 1. Base policy loads from runtime `policy.json`.
