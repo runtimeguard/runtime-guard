@@ -54,7 +54,7 @@ This guide explains how AIRG MCP tools compare to common native agent tools, and
 1. Add hook checks for native read/search tools:
    - `Read`, `Glob`, `Grep`
 2. Goal: enforce blocked path/extension policy for native discovery/read surfaces.
-3. In Claude Code this needs AIRG 2.3.3 or later. With earlier versions, AIRG logged a refusal but Claude Code 2.1.358 ran the tool anyway.
+3. In Claude Code this needs AIRG 2.3.4 or later. With earlier versions the hook may not run, or Claude Code may ignore it.
 4. The hook checks what is asked for, not what comes back. A `Grep` over a whole folder can still show lines from a protected file inside it.
 5. Tradeoff: more hook checks can increase overhead in read/search-heavy sessions.
 

@@ -2,10 +2,29 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [2.3.4] - 2026-12-26
+
+**Security release. Please upgrade if you use Claude Code or Cursor hooks.** AIRG could write its hook into client settings without the folder it is in. If the client could not find it, the hook never ran and the client's own tools went unchecked, while the GUI showed the hook as active. The 2.3.3 hook fix does not help in that case.
+
+**Who is affected:** mainly installs in a `venv`, and any setup where the client cannot find the plain name `airg-hook`. If your settings hold `"command": "airg-hook"`, assume you are affected.
+
+**After upgrading:**
+1. Restart the GUI service with `airg-service restart`.
+2. Run `airg-doctor`. It now tests the hook and names each agent profile with a problem.
+3. For each one, open `Settings -> Agents`, choose the profile and press `Apply` under `Security Posture`. The first press shows the options, the second saves them.
+4. Restart the client.
 
 ### Security
-- AIRG could write the hook into client settings as plain `airg-hook`, without its folder. If the client could not find that name, the hook never ran and the client's own tools were not checked. AIRG now writes the full path. After upgrading, open `Settings -> Agents` and apply the hardening controls again for each Claude Code and Cursor profile.
+- AIRG now writes the full path to `airg-hook` in Claude Code and Cursor settings.
+- The GUI and `airg-doctor` now run the hook and check its answer. A hook that cannot run, or gives an answer the client does not accept, is no longer shown as active.
+- The check only ever runs AIRG's own hook program. A different command found in a project's settings is reported and never started.
+
+### Changed
+- `airg-doctor` ends with an error when a hook does not work.
+- A hook that belongs to another AIRG install is shown as not working. Press `Apply` to use the current one.
+
+### Fixed
+- In `Security Posture`, pressing `Apply` without changing an option saved AIRG's defaults instead of the options on screen. This could switch off the `Read/Glob/Grep hook`.
 
 ## [2.3.3] - 2026-12-26
 

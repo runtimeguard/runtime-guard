@@ -2,9 +2,11 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
-## 2026-12-26 (hook path)
-- `_resolve_airg_hook_command` followed the link from the venv's `python` to the system Python, did not find `airg-hook` there, and wrote the bare name into client settings. Where that name is not on the client's `PATH`, the hook never runs and the client lets the tool through. It now looks beside the venv's own `python`.
-- Settings written earlier keep the bare name until the controls are applied again.
+## 2026-12-26 (v2.3.4 hook path and hook check)
+- Cause: `_resolve_airg_hook_command` followed the link from the venv's `python` to the system Python, did not find `airg-hook` there, and fell back to the bare name. It now looks beside the venv's own `python`. The function moved to `src/hook_check.py` as `own_hook_command`.
+- `src/hook_check.py`: `problem(command, client)` runs AIRG's own hook with a test question and checks the answer for that client. Results are kept for 60 seconds. The question is not logged, and no `AIRG_*` settings are passed on.
+- `src/agent_posture.py`: hook signals are true only if the hook works. New fields: `hook_problem` (plain text) and `hook_configured` (what the settings ask for). The GUI fills its form from `hook_configured`, so pressing `Apply` keeps the chosen controls. `applyHardeningForProfile` used the defaults when the form was untouched; it now uses what the form shows.
+- Not covered: the check cannot see whether the client itself loads its settings. `scripts/check_claude_hook.py` tests that part.
 
 ## 2026-12-26 (v2.3.3 Claude Code hook)
 - `src/airg_hook.py`: for Claude Code (`hook_event_name` is exactly `PreToolUse`), `_emit_deny` now sends only `hookSpecificOutput`. Cursor (`preToolUse`) still gets the older fields.

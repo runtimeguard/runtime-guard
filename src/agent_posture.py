@@ -5,7 +5,10 @@ import pathlib
 import re
 import hashlib
 import tomllib
+from collections.abc import Callable
 from typing import Any
+
+import hook_check
 
 
 CLAUDE_SIGNAL_LABELS = {
@@ -139,7 +142,11 @@ def _contains_airg_mcp(payload: dict[str, Any]) -> bool:
     return _contains_airg_mcp_servers(payload.get("mcpServers", {}))
 
 
-def _hook_active_matchers(effective: dict[str, Any]) -> set[str]:
+def _any_command(_command: str) -> bool:
+    return True
+
+
+def _hook_active_matchers(effective: dict[str, Any], usable: Callable[[str], bool] = _any_command) -> set[str]:
     hooks = effective.get("hooks", {})
     if not isinstance(hooks, dict):
         return set()
@@ -155,15 +162,30 @@ def _hook_active_matchers(effective: dict[str, Any]) -> set[str]:
             if not isinstance(hook, dict):
                 continue
             cmd = str(hook.get("command", "")).strip()
-            if cmd == "airg-hook" or pathlib.Path(cmd).name == "airg-hook":
+            if (cmd == "airg-hook" or pathlib.Path(cmd).name == "airg-hook") and usable(cmd):
                 if matcher_name:
                     out.add(matcher_name)
                 break
     return out
 
 
-def _hook_tier_active(effective: dict[str, Any], required_tools: set[str]) -> bool:
-    matchers = _hook_active_matchers(effective)
+class _HookTester:
+    """Tests each hook command for one client, and remembers the first problem."""
+
+    def __init__(self, client: str) -> None:
+        self.client = client
+        self.problem: str | None = None
+
+    def __call__(self, command: str) -> bool:
+        found = hook_check.problem(command, self.client)
+        self.problem = self.problem or found
+        return found is None
+
+
+def _hook_tier_active(
+    effective: dict[str, Any], required_tools: set[str], usable: Callable[[str], bool] = _any_command
+) -> bool:
+    matchers = _hook_active_matchers(effective, usable)
     if not matchers:
         return False
     if "*" in matchers:
@@ -709,7 +731,12 @@ def _cursor_matcher_matches_tool(matcher: str, tool: str) -> bool:
         return False
 
 
-def _cursor_hook_signals_for_payload(payload: dict[str, Any]) -> dict[str, Any]:
+def _cursor_hook_signals_for_payload(
+    payload: dict[str, Any], usable: Callable[[str], bool] = _any_command
+) -> dict[str, Any]:
+    def is_hook(entry: Any) -> bool:
+        return isinstance(entry, dict) and _is_airg_hook_command(entry.get("command")) and usable(str(entry["command"]))
+
     hooks = payload.get("hooks")
     if not isinstance(hooks, dict):
         return {
@@ -724,7 +751,7 @@ def _cursor_hook_signals_for_payload(payload: dict[str, Any]) -> dict[str, Any]:
     pre_tool_use = hooks.get("preToolUse", [])
     if isinstance(pre_tool_use, list):
         for entry in pre_tool_use:
-            if not isinstance(entry, dict) or not _is_airg_hook_command(entry.get("command")):
+            if not is_hook(entry):
                 continue
             matcher = str(entry.get("matcher", "")).strip()
             for tool in (CURSOR_TIER1_TOOLS | CURSOR_TIER2_TOOLS):
@@ -736,7 +763,7 @@ def _cursor_hook_signals_for_payload(payload: dict[str, Any]) -> dict[str, Any]:
     before_shell_entries = hooks.get("beforeShellExecution", [])
     if isinstance(before_shell_entries, list):
         for entry in before_shell_entries:
-            if not isinstance(entry, dict) or not _is_airg_hook_command(entry.get("command")):
+            if not is_hook(entry):
                 continue
             before_shell = True
             before_shell_fail_closed = before_shell_fail_closed or bool(entry.get("failClosed", False))
@@ -746,7 +773,7 @@ def _cursor_hook_signals_for_payload(payload: dict[str, Any]) -> dict[str, Any]:
     before_mcp_entries = hooks.get("beforeMCPExecution", [])
     if isinstance(before_mcp_entries, list):
         for entry in before_mcp_entries:
-            if not isinstance(entry, dict) or not _is_airg_hook_command(entry.get("command")):
+            if not is_hook(entry):
                 continue
             before_mcp = True
             before_mcp_fail_closed = before_mcp_fail_closed or bool(entry.get("failClosed", False))
@@ -863,8 +890,9 @@ def _build_claude_posture(profile: dict[str, Any]) -> dict[str, Any]:
     expected_scope = _normalize_claude_scope(profile.get("agent_scope"))
     has_mcp = bool(mcp_locations)
     native_denied = _native_tools_restricted(effective)
-    tier1_hook_active = _hook_tier_active(effective, CLAUDE_TIER1_TOOLS)
-    tier2_hook_active = _hook_tier_active(effective, CLAUDE_TIER2_TOOLS)
+    works = _HookTester("claude_code")
+    tier1_hook_active = _hook_tier_active(effective, CLAUDE_TIER1_TOOLS, works)
+    tier2_hook_active = _hook_tier_active(effective, CLAUDE_TIER2_TOOLS, works)
     sandbox_enabled, escape_closed = _sandbox_hardened(effective)
     native_tool_denied = sorted(list(_native_tools_denied_set(effective)))
     signal_scopes = {
@@ -900,7 +928,12 @@ def _build_claude_posture(profile: dict[str, Any]) -> dict[str, Any]:
         "mcp_scope_match": (expected_scope in mcp_scopes) if has_mcp else False,
         "native_tools_denied": native_tool_denied,
         "missing_controls": _missing_controls_from_signals(signals, labels=CLAUDE_SIGNAL_LABELS),
-        "recommended_actions": _claude_recommendations(signals),
+        "recommended_actions": [*([works.problem] if works.problem else []), *_claude_recommendations(signals)],
+        "hook_problem": works.problem,
+        "hook_configured": {
+            "tier1_hook_active": _hook_tier_active(effective, CLAUDE_TIER1_TOOLS),
+            "tier2_hook_active": _hook_tier_active(effective, CLAUDE_TIER2_TOOLS),
+        },
         "paths_checked": [str(p) for p in settings_paths + mcp_probe_paths],
         "existing_paths": [str(p) for p in settings_paths + mcp_probe_paths if p.exists()],
     }
@@ -934,12 +967,19 @@ def _build_cursor_posture(profile: dict[str, Any]) -> dict[str, Any]:
         "hook_fail_closed_active": [],
         "optional_read_hooks_active": [],
     }
+    works = _HookTester("cursor")
+    configured_tools: set[str] = set()
+    configured_gates = {"before_shell": False, "before_mcp": False, "before_shell_fail_closed": False, "before_mcp_fail_closed": False}
     hook_paths = _cursor_hooks_paths(workspace)
     for scope, path in hook_paths:
         payload = _read_jsonc(path)
         if not payload:
             continue
-        hook_state = _cursor_hook_signals_for_payload(payload)
+        as_written = _cursor_hook_signals_for_payload(payload)
+        configured_tools |= as_written["pretool_tools"]
+        for gate in configured_gates:
+            configured_gates[gate] = configured_gates[gate] or bool(as_written[gate])
+        hook_state = _cursor_hook_signals_for_payload(payload, works)
         scoped_tools = hook_state.get("pretool_tools", set())
         if isinstance(scoped_tools, set):
             pretool_tools.update(scoped_tools)
@@ -1030,7 +1070,15 @@ def _build_cursor_posture(profile: dict[str, Any]) -> dict[str, Any]:
         "mcp_expected_scope": expected_scope,
         "mcp_scope_match": (expected_scope in detected_scopes) if has_mcp else False,
         "missing_controls": missing_controls,
-        "recommended_actions": _cursor_recommendations(signals),
+        "recommended_actions": [*([works.problem] if works.problem else []), *_cursor_recommendations(signals)],
+        "hook_problem": works.problem,
+        "hook_configured": {
+            "hook_enforcement_active": CURSOR_TIER1_TOOLS <= configured_tools
+            and configured_gates["before_shell"]
+            and configured_gates["before_mcp"],
+            "hook_fail_closed_active": configured_gates["before_shell_fail_closed"] and configured_gates["before_mcp_fail_closed"],
+            "optional_read_hooks_active": CURSOR_TIER2_TOOLS <= configured_tools,
+        },
         "paths_checked": [
             *(str(p) for p in paths),
             *(str(path) for _, path in hook_paths),

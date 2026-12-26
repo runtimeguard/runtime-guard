@@ -8,7 +8,7 @@ The check runs in a temporary folder with fake secrets. The hook is the only gua
 so a tool that runs means the hook does not work.
 
     python scripts/check_claude_hook.py                     # this source tree
-    python scripts/check_claude_hook.py --hook airg-hook    # an installed copy
+    python scripts/check_claude_hook.py --hook /full/path/to/airg-hook
 """
 
 import argparse

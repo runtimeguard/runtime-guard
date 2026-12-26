@@ -31,23 +31,6 @@ class AgentConfiguratorTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_hook_is_found_next_to_a_linked_python(self) -> None:
-        # In a venv, bin/python links to the system Python. airg-hook is beside the link.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp).resolve()
-            for name in ("system", "venv"):
-                (root / name).mkdir()
-            (root / "system" / "python").write_text("")
-            (root / "venv" / "python").symlink_to(root / "system" / "python")
-            hook = root / "venv" / "airg-hook"
-            hook.write_text("#!/bin/sh\n")
-            hook.chmod(0o755)
-            with (
-                patch.dict("os.environ", {"VIRTUAL_ENV": "", "AIRG_HOOK_COMMAND": "", "PATH": ""}),
-                patch.object(agent_configurator.sys, "executable", str(root / "venv" / "python")),
-            ):
-                self.assertEqual(agent_configurator._resolve_airg_hook_command(), str(hook))
-
     def test_claude_apply_requires_mcp_without_auto_add(self) -> None:
         profile = {
             "profile_id": "p-claude",

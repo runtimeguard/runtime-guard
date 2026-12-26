@@ -71,15 +71,16 @@ See [docs/INSTALL.md](docs/INSTALL.md) for the full install reference.
 
 ## Upgrading
 
-**If you use Claude Code, upgrade to 2.3.3.** With earlier versions, current Claude Code ignores AIRG's hook. See the [changelog](CHANGELOG.md).
+**If you use Claude Code or Cursor hooks, upgrade to 2.3.4.** With earlier versions the hook may not run at all, or Claude Code may ignore it. See the [changelog](CHANGELOG.md).
 
 ```
 pipx upgrade ai-runtime-guard
 airg-service restart     # if you use the GUI service
+airg-doctor              # test the hook and your settings
 airg policy-update       # list new default rules, without changing anything
 ```
 
-Then restart your AI client. An upgrade never changes your policy by itself. To save the listed changes, run `airg policy-update --apply`; your own rules are kept. More in [docs/INSTALL.md](docs/INSTALL.md#upgrading).
+If `airg-doctor` reports a hook problem, press `Apply` twice under `Settings -> Agents -> Security Posture`. Then restart your AI client. An upgrade never changes your policy by itself. To save the listed changes, run `airg policy-update --apply`; your own rules are kept. More in [docs/INSTALL.md](docs/INSTALL.md#upgrading).
 
 ## What it does
 

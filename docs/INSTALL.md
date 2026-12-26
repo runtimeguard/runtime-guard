@@ -92,15 +92,16 @@ airg-setup --defaults --yes --workspace /absolute/path/to/workspace
    - `pipx upgrade ai-runtime-guard`
    - or, in the active `venv`, `python -m pip install --upgrade ai-runtime-guard`
 2. Restart the GUI service if you use it: `airg-service restart`.
-3. Restart your AI client, so it starts the new AIRG server.
-4. Review new default rules with `airg policy-update`. It lists changes and saves nothing.
-5. To save them, run `airg policy-update --apply` in a terminal. Your own rules are kept. `Revert` on the GUI Policy page undoes it.
+3. Run `airg-doctor`. If it reports a hook problem for an agent profile, open `Settings -> Agents`, choose the profile and press `Apply` under `Security Posture`. The first press shows the options, the second saves them.
+4. Restart your AI client, so it starts the new AIRG server.
+5. Review new default rules with `airg policy-update`. It lists changes and saves nothing.
+6. To save them, run `airg policy-update --apply` in a terminal. Your own rules are kept. `Revert` on the GUI Policy page undoes it.
 
 Notes:
-1. An upgrade never changes your policy by itself. Until step 5, your old rules stay in force.
+1. An upgrade never changes your policy by itself. Until step 6, your old rules stay in force.
 2. Some 2.3.3 defaults ask first where earlier versions blocked, such as `rm -r`. Read the list before you save it.
 3. If `airg` is not found, use its full path, for example `.venv-airg/bin/airg policy-update`.
-4. Coming from a version before 2.3.3 with Claude Code: do not rely on the AIRG hook in those versions. See [Claude Code Hardening](./MANUAL.md#10-claude-code-hardening-gui).
+4. Coming from a version before 2.3.4: do not rely on the AIRG hook in those versions. See [Claude Code Hardening](./MANUAL.md#10-claude-code-hardening-gui).
 
 ## Service Commands
 ```bash
