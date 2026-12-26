@@ -13,7 +13,12 @@ Core flow:
 ## 2. Main Components
 1. `src/server.py`: MCP entrypoint and tool registration.
 2. `src/config.py`: runtime paths, policy load/normalize, hot-reload.
-3. `src/policy_engine.py`: command/path decision logic.
+3. `src/policy_engine.py`: command/path decision logic. It uses:
+   - `src/shell_reader.py`: splits a command into the programs it would run.
+   - `src/command_rules.py`: matches command rules against those programs, including `@pipe-to-shell` and `@upload`.
+   - `src/path_rules.py`: matches blocked paths and file endings. The hook uses it too.
+   - `src/command_targets.py`: finds the files a command would change, for backups.
+   - `src/default_rules.py`: the default rules and the reason and alternative for each. `src/guidance.py` adds them to replies.
 4. `src/tools/command_tools.py`: command gate + execution path.
 5. `src/tools/file_tools.py`: file operations + backup + sentinel scans.
 6. `src/tools/restore_tools.py`: restore flow and confirmation tokens.
@@ -22,6 +27,7 @@ Core flow:
 9. `src/script_sentinel.py`: write-time tagging and execute-time checks.
 10. `src/reports.py`: log ingestion and analytics storage.
 11. `src/agent_configurator.py` + `src/agent_posture.py`: agent profile/config/posture orchestration.
+12. `src/airg_hook.py`: the `airg-hook` command that Claude Code and Cursor run before a native tool. It is a separate process and does not use the MCP server.
 
 ## 3. Effective Policy Model
 1. Base policy loads from runtime `policy.json`.
@@ -66,10 +72,10 @@ Agent profile state:
 2. Applied MCP metadata (scope/path/timestamp) for safe cleanup and drift detection.
 
 ## 6. Trust Boundary
-AIRG enforces only AIRG MCP tool calls.
+AIRG enforces policy on AIRG MCP tool calls. For native tools it can only ask the client to refuse, through a hook or the client's own settings.
 
 Implications:
-1. Native client tools outside AIRG MCP are outside AIRG enforcement.
+1. Native client tools outside AIRG MCP are outside AIRG enforcement unless the client obeys the hook. Each client accepts a different answer format, so check a hook against the real client: `scripts/check_claude_hook.py` does this for Claude Code.
 2. AIRG hardening guidance/configuration in clients improves coverage but is agent-dependent.
 3. In local STDIO mode, instance identity is profile/environment driven, not authenticated per-connection identity.
 4. Command-level network and shell containment checks are token/path heuristic gates, not full interpreter-level sandboxing.

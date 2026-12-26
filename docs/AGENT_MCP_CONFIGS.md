@@ -163,8 +163,11 @@ Notes:
    - allow AIRG MCP tools under `permissions.allow` (`mcp__ai-runtime-guard__*`).
 5. AIRG remove-everything flow removes those AIRG-specific entries from `<workspace>/.claude/settings.local.json` and leaves unrelated settings unchanged.
 
-### Client-behavior mitigation (recommended)
-Claude Code includes a native Bash tool outside MCP. To reduce bypass risk, add workspace instructions:
+### Hardening (recommended)
+Claude Code has its own `Bash`, `Write`, `Edit` and `Read` tools outside MCP. To restrict them, use `Settings -> Agents -> Security Posture`. See [Claude Code Hardening](./MANUAL.md#10-claude-code-hardening-gui). The hook needs AIRG 2.3.3 or later.
+
+### Workspace instructions (optional)
+As an extra nudge, you can also tell Claude to use the AIRG tools:
 
 Path:
 1. `<workspace>/.claude/CLAUDE.md`
@@ -183,7 +186,7 @@ This workspace is protected by ai-runtime-guard MCP server.
 
 Note:
 1. This is a client-behavior mitigation, not a hard AIRG enforcement boundary.
-2. If Claude Code uses native Bash/file tools, those actions occur outside MCP and AIRG cannot enforce policy on them.
+2. Without hardening, native Bash and file tools run outside MCP and AIRG cannot enforce policy on them.
 
 ## Cursor
 ### GUI setup

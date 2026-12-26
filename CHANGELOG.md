@@ -2,9 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [2.3.3] - 2026-12-26
+
+**Security release. Please upgrade if you use Claude Code.** Claude Code ignored refusals from AIRG's hook and ran the tool, while AIRG's log said "blocked". We confirmed this on Claude Code 2.1.358. AIRG has sent the same answer since v2.0.0, so assume every version from 2.0.0 to 2.3.2 is affected. We have not tested older Claude Code versions.
+
+**Who was affected:**
+- The optional `Read`, `Glob` and `Grep` check had no effect, so Claude could open files your policy protects.
+- `Bash`, `Write`, `Edit` and `MultiEdit` were still stopped if you applied hardening from the GUI, because it also denies them in Claude Code's own permissions.
+- AIRG's own tools, such as `execute_command` and `read_file`, were not affected.
+
+**After upgrading:** restart Claude Code. If the optional check was on, treat `airg-hook` entries marked `blocked` in older logs as files or commands that may have been used. Consider changing any passwords or keys in them.
 
 **Existing policies do not change on upgrade.** Run `airg policy-update` to see what would change, then `airg policy-update --apply` to save it. Your own rules are kept.
+
+### Security
+- Claude Code now obeys AIRG's hook. AIRG sent an old field, `"decision": "deny"`, that Claude Code does not accept, so Claude Code discarded the whole answer. AIRG now sends only the documented fields. Tested on Claude Code 2.1.358.
+- The hook now checks a `Glob` pattern without a slash, such as `.env*`.
+- The Claude Code hook never enforced blocked file endings such as `.pem` and `.key`.
+- Files inside `.config/gcloud` were not protected, only the folder name itself.
 
 ### Added
 - Blocked commands now tell the agent why, and what to do instead. Add your own text under `guidance.rules`, or set `guidance.explain_blocks` to `false` for the previous wording.
@@ -20,10 +35,17 @@ All notable changes to this project are documented in this file.
 - Rules now match what a command runs, not words anywhere in its text. `git commit -m "remove sudo"` is allowed, and `rm --recursive` is recognised. Rules you wrote yourself still match anywhere, as before.
 
 ### Fixed
-- The Claude Code hook never enforced blocked file endings such as `.pem` and `.key`.
-- Files inside `.config/gcloud` were not protected, only the folder name itself.
 - File tools ignored `requires_confirmation.paths`. They now refuse to change those files.
 - The example agent override in the default policy made it impossible to add an ask-first rule.
+
+### Known limits
+- The Claude Code `Read`, `Glob` and `Grep` check is still optional and off by default. Turn it on in `Settings -> Agents` if your workspace holds secrets.
+- It checks what Claude asks for, not the results. A `Grep` over a whole folder can still show lines from a protected file inside it.
+- A command can still reach a protected file through a wildcard that does not name it, such as `find . -name "*.old"`, or from inside a script.
+
+### Documentation
+- New sections on upgrading, Claude Code hardening and default rules.
+- Corrected the README: shell commands can leave the workspace unless `execution.shell_workspace_containment.mode` is `enforce`.
 
 ## [2.3.2] - 2026-12-25
 

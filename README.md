@@ -18,6 +18,8 @@ agent -> execute_command("cat .env.production")
 
 agent -> execute_command("git push --force")
 ⏸ APPROVAL REQUIRED  awaiting operator
+  Why: This can remove work from the shared copy that other people rely on.
+  Instead: Push to a new branch, or use --force-with-lease on your own branch.
   token: a4f2b9 | expires: 10min | check GUI to approve
 
 agent -> write_file("README.md", ...)
@@ -67,15 +69,28 @@ Unattended automation-only setup (CI/non-interactive):
 
 See [docs/INSTALL.md](docs/INSTALL.md) for the full install reference.
 
+## Upgrading
+
+**If you use Claude Code, upgrade to 2.3.3.** With earlier versions, current Claude Code ignores AIRG's hook. See the [changelog](CHANGELOG.md).
+
+```
+pipx upgrade ai-runtime-guard
+airg-service restart     # if you use the GUI service
+airg policy-update       # list new default rules, without changing anything
+```
+
+Then restart your AI client. An upgrade never changes your policy by itself. To save the listed changes, run `airg policy-update --apply`; your own rules are kept. More in [docs/INSTALL.md](docs/INSTALL.md#upgrading).
+
 ## What it does
 
 **Prevention**
 - Blocks privilege escalation, disk tools and access to credentials, and asks you first about risky commands such as `rm -rf`
-- Auto-backs up any file before destructive or overwrite operations
+- Tells the agent why something was blocked and what to do instead, in words you can change
+- Backs up files before a tool or command deletes, moves or overwrites them, up to a size limit
 
 **Control**
 - Gates risky commands behind explicit human approval via local GUI or API
-- Enforces workspace and path boundaries keyed to `AIRG_WORKSPACE`
+- Keeps file tools inside `AIRG_WORKSPACE`, with an optional check for shell commands
 - Supports per-agent policy overlays keyed to `AIRG_AGENT_ID`
 - Configurable network policy with allowlists, denylists, and monitor/enforce modes
 
@@ -91,7 +106,7 @@ See [docs/INSTALL.md](docs/INSTALL.md) for the full install reference.
 
 Runtime Guard is built as an MCP server because MCP provides the interception point you need. When your agent issues a tool call, Runtime Guard evaluates it against policy before execution. For clients that support pre-tool hooks (like Claude Code), AIRG can also deny the agent's native file and shell tools, forcing risky operations through the policy layer.
 
-This approach is the closest to kernel-level enforcement without requiring system privileges or modifying your agent, and it works across any MCP-compatible client without per-agent engineering.
+This needs no system privileges and no changes to your agent, and it works across any MCP-compatible client. It checks what a command asks for, not what a running program does, so it is not a sandbox.
 
 ## Who it is for
 
@@ -118,12 +133,14 @@ For Codex, AIRG supports both user-scope (`~/.codex/`) and project-scope (`<work
 - AIRG enforces policy only on actions routed through AIRG MCP tools
 - Native client tools outside MCP (e.g. Claude Code's built-in Bash, Glob, Read, Write, Edit) bypass AIRG unless the client is configured to restrict them
 - For strict enforcement, use `Settings -> Agents` in the GUI to apply hook-based native tool restrictions where supported
+- In Claude Code, `Read`, `Glob` and `Grep` are checked only if you turn on the optional `Read/Glob/Grep hook`. It is off by default. Turn it on if your workspace holds secrets
+- AIRG reads commands before they run. It cannot see what a script or program does once it is running
 
 ## Configuration essentials
 
 ### `AIRG_WORKSPACE`
 
-The default project root for guarded agent operations. `execute_command` runs from this directory, file tools evaluate path policy relative to this root, and traversal outside the root is blocked. Multiple workspaces are supported. Each agent profile should set workspace explicitly in its MCP config.
+The default project root for guarded agent operations. `execute_command` runs from this directory, and file tools cannot leave it. Shell commands can, unless you set `execution.shell_workspace_containment.mode` to `enforce` (default `off`). Multiple workspaces are supported. Each agent profile should set workspace explicitly in its MCP config.
 
 ### `AIRG_AGENT_ID`
 

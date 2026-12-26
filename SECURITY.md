@@ -40,9 +40,10 @@ In scope:
 3. Workspace/path boundary bypasses in AIRG tools
 4. Runtime-state tampering that weakens approvals, logs, reports, backups, or restore safeguards
 5. Script Sentinel bypasses within its declared coverage boundary
+6. AIRG hook refusals that a supported client ignores
 
 Out of scope by design:
-1. Direct native client tools outside AIRG MCP routing
+1. Direct native client tools outside AIRG MCP routing, where AIRG hardening is not applied
 2. Host compromise unrelated to AIRG runtime and policy path
 3. Adversarial intent classification (AIRG is policy-enforcement-first, not malware detection)
 

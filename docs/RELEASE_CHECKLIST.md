@@ -15,6 +15,10 @@ git status --short
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+   If `src/airg_hook.py` changed, or Claude Code has a new version, also check the hook against the real client:
+```bash
+python3 scripts/check_claude_hook.py
+```
 4. Build UI assets:
 ```bash
 cd ui_v3

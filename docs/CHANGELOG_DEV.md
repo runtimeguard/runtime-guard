@@ -2,6 +2,14 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-26 (v2.3.3 Claude Code hook)
+- `src/airg_hook.py`: for Claude Code (`hook_event_name` is exactly `PreToolUse`), `_emit_deny` now sends only `hookSpecificOutput`. Cursor (`preToolUse`) still gets the older fields.
+- Cause: Claude Code accepts only `approve` or `block` in the old top-level `decision` field. `deny` made it reject the whole answer. AIRG has sent that field since v2.0.0. Confirmed on Claude Code 2.1.358; older versions not tested. Unit tests missed it because they checked only what AIRG sent.
+- Added `scripts/check_claude_hook.py`, which tests the hook against the real Claude Code with no other guard in place. With the 2.3.2 hook every refused tool ran. With this version all are stopped.
+- `Glob` patterns without a slash are now treated as paths.
+- Not covered: a `Grep` over a whole folder can return lines from a protected file.
+- Bumped package and hook version to `2.3.3`.
+
 ## 2026-12-25 (policy revamp)
 - `src/shell_reader.py`: shared shell reader (moved from `command_targets.py`). Finds the commands behind wrappers, `-c` strings, substitutions, `xargs`, `find -exec`, `ssh` and containers.
 - `src/command_rules.py`: matches rules against those commands. Code for other interpreters is searched as text. Also builds the Script Sentinel patterns.
