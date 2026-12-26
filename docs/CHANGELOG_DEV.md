@@ -2,6 +2,10 @@
 
 Note: older entries in this file are preserved as historical development records and may reference superseded setup flows or intermediate branch/release states.
 
+## 2026-12-26 (hook path)
+- `_resolve_airg_hook_command` followed the link from the venv's `python` to the system Python, did not find `airg-hook` there, and wrote the bare name into client settings. Where that name is not on the client's `PATH`, the hook never runs and the client lets the tool through. It now looks beside the venv's own `python`.
+- Settings written earlier keep the bare name until the controls are applied again.
+
 ## 2026-12-26 (v2.3.3 Claude Code hook)
 - `src/airg_hook.py`: for Claude Code (`hook_event_name` is exactly `PreToolUse`), `_emit_deny` now sends only `hookSpecificOutput`. Cursor (`preToolUse`) still gets the older fields.
 - Cause: Claude Code accepts only `approve` or `block` in the old top-level `decision` field. `deny` made it reject the whole answer. AIRG has sent that field since v2.0.0. Confirmed on Claude Code 2.1.358; older versions not tested. Unit tests missed it because they checked only what AIRG sent.

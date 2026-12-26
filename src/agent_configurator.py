@@ -832,7 +832,9 @@ def _resolve_airg_hook_command() -> str:
         if candidate.exists() and os.access(candidate, os.X_OK):
             return str(candidate.resolve())
 
-    exe_dir = pathlib.Path(sys.executable).resolve().parent
+    # Do not resolve links here. In a venv or pipx install, `python` is a link to the system
+    # Python, and airg-hook sits next to the link, not next to the system Python.
+    exe_dir = pathlib.Path(sys.executable).absolute().parent
     candidate = exe_dir / "airg-hook"
     if candidate.exists() and os.access(candidate, os.X_OK):
         return str(candidate.resolve())

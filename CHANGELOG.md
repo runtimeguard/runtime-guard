@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Security
+- AIRG could write the hook into client settings as plain `airg-hook`, without its folder. If the client could not find that name, the hook never ran and the client's own tools were not checked. AIRG now writes the full path. After upgrading, open `Settings -> Agents` and apply the hardening controls again for each Claude Code and Cursor profile.
+
 ## [2.3.3] - 2026-12-26
 
 **Security release. Please upgrade if you use Claude Code.** Claude Code ignored refusals from AIRG's hook and ran the tool, while AIRG's log said "blocked". We confirmed this on Claude Code 2.1.358. AIRG has sent the same answer since v2.0.0, so assume every version from 2.0.0 to 2.3.2 is affected. We have not tested older Claude Code versions.
